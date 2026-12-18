@@ -1,0 +1,2967 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxClone Studio — Free Voice Cloning, TTS &amp; STT</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-auth-compat.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            surface: {
+              950: '#09090b',
+              900: '#101014',
+              850: '#16161c',
+              800: '#1c1c24',
+              700: '#272732',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #272732; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #272732;
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #a855f7;
+      border: 2px solid #f4f4f5;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .trim-handle {
+      touch-action: none;
+      cursor: ew-resize;
+    }
+    @keyframes pulseBar {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar {
+      animation: pulseBar 0.7s ease-in-out infinite;
+      transform-origin: bottom;
+    }
+    .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.3s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.45s; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-surface-950 text-zinc-100 antialiased selection:bg-violet-500/30">
+
+  <!-- ===================== GMAIL / GOOGLE AUTH SCREEN ===================== -->
+  <div id="authScreen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-surface-950/98 backdrop-blur-md overflow-y-auto">
+    <div class="w-full max-w-md bg-surface-900 border border-zinc-800 rounded-2xl p-6 sm:p-7 space-y-5 shadow-2xl my-auto">
+      <div class="flex flex-col items-center text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-violet-500/25">
+          <i data-lucide="audio-waveform" class="w-6 h-6 text-white"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight text-white">VoxClone Studio</h1>
+        <p id="authSubtitle" class="text-xs text-zinc-400">Sign in with your Gmail account to access Voice Cloning, TTS &amp; STT.</p>
+      </div>
+
+      <!-- Sign In / Sign Up Tabs -->
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-950 border border-zinc-800">
+        <button id="authTabLogin" type="button" class="py-2 rounded-lg text-xs font-semibold bg-violet-600 text-white transition">Sign In</button>
+        <button id="authTabSignup" type="button" class="py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Sign Up</button>
+      </div>
+
+      <!-- Google (Gmail) OAuth Button -->
+      <button id="googleSignInBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-sm font-semibold transition flex items-center justify-center gap-2.5 shadow-md">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+          <path fill="#FBBC05" d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.56.38-2.29v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.1z"/>
+          <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+        </svg>
+        <span id="googleSignInBtnText">Continue with Google (Gmail)</span>
+      </button>
+
+      <div class="flex items-center gap-3">
+        <div class="h-px flex-1 bg-zinc-800"></div>
+        <span class="text-[11px] text-zinc-500 uppercase tracking-wider">or with Gmail &amp; password</span>
+        <div class="h-px flex-1 bg-zinc-800"></div>
+      </div>
+
+      <!-- Email / Password Form -->
+      <form id="authForm" class="space-y-3">
+        <div id="authNameWrap" class="hidden space-y-1">
+          <label for="authNameInput" class="block text-xs font-medium text-zinc-300">Full Name</label>
+          <input id="authNameInput" type="text" placeholder="Your name" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm text-white placeholder-zinc-500" />
+        </div>
+        <div class="space-y-1">
+          <label for="authEmailInput" class="block text-xs font-medium text-zinc-300">Gmail Address</label>
+          <input id="authEmailInput" type="email" required placeholder="you@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm text-white placeholder-zinc-500" />
+        </div>
+        <div class="space-y-1">
+          <label for="authPassInput" class="block text-xs font-medium text-zinc-300">Password</label>
+          <input id="authPassInput" type="password" required minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm text-white placeholder-zinc-500" />
+        </div>
+
+        <div id="authFeedback" class="hidden text-xs px-3 py-2 rounded-xl border"></div>
+
+        <button id="authSubmitBtn" type="submit" class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-gradient-to-r from-violet-600 to-cyan-500 hover:brightness-110 text-white shadow-lg shadow-violet-600/20 transition">
+          Sign In
+        </button>
+      </form>
+
+      <div class="flex items-center justify-between pt-2 border-t border-zinc-800/80 text-[11px]">
+        <span id="authModeBadge" class="inline-flex items-center gap-1.5 text-zinc-400">
+          <span id="authModeDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="authModeText">Local Auth Mode</span>
+        </span>
+        <button id="openFirebaseSetupBtn" type="button" class="text-cyan-400 hover:text-cyan-300 font-medium transition">
+          Setup Live Google OAuth
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Top Header -->
+  <header class="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-surface-900/95 backdrop-blur border-b border-zinc-800/80">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-violet-500/20">
+        <i data-lucide="audio-waveform" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-semibold text-sm tracking-tight">VoxClone Studio</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="mobileApiBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface-800 border border-zinc-700 hover:border-violet-500 transition">
+        <span id="mobileApiDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="mobileApiLabel">Free APIs</span>
+      </button>
+      <button id="mobileMenuToggle" class="p-2 rounded-lg bg-surface-800 border border-zinc-800 text-zinc-300" aria-label="Toggle Menu">
+        <i data-lucide="menu" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="hidden lg:flex fixed lg:static inset-y-0 left-0 z-40 w-64 shrink-0 flex-col bg-surface-900 border-r border-zinc-800/80 transition-transform">
+    <div class="p-5 flex items-center justify-between border-b border-zinc-800/60">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-violet-500/25">
+          <i data-lucide="audio-waveform" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-sm tracking-tight text-white">VoxClone Studio</h1>
+          <p id="sidebarEngineSub" class="text-[11px] text-emerald-400">Fish Audio (Free)</p>
+        </div>
+      </div>
+      <button id="closeSidebarBtn" class="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Active Provider Quick Switcher -->
+    <div class="px-3 pt-3 pb-1">
+      <label for="providerQuickSelect" class="block px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Voice Engine</label>
+      <select id="providerQuickSelect" class="w-full px-2.5 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-xs font-medium text-zinc-100">
+        <option value="fish">Fish Audio — Free Clone + TTS</option>
+        <option value="elevenlabs">ElevenLabs — Free 10K TTS/STT</option>
+        <option value="cartesia">Cartesia — Free 20K TTS/STT</option>
+      </select>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto">
+      <div class="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Studio</div>
+
+      <button data-tab="clone" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left bg-violet-500/15 text-violet-300 border border-violet-500/30">
+        <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+        <span>Clone Voice</span>
+      </button>
+
+      <button data-tab="library" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition text-left text-zinc-400 hover:text-zinc-100 hover:bg-surface-800 border border-transparent">
+        <span class="flex items-center gap-3">
+          <i data-lucide="library" class="w-4 h-4 shrink-0"></i>
+          <span>Voice Library</span>
+        </span>
+        <span id="sidebarVoiceCount" class="text-[11px] px-2 py-0.5 rounded-full bg-surface-800 text-zinc-400">0</span>
+      </button>
+
+      <button data-tab="tts" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left text-zinc-400 hover:text-zinc-100 hover:bg-surface-800 border border-transparent">
+        <i data-lucide="volume-2" class="w-4 h-4 shrink-0"></i>
+        <span>Text to Speech</span>
+      </button>
+
+      <button data-tab="stt" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left text-zinc-400 hover:text-zinc-100 hover:bg-surface-800 border border-transparent">
+        <i data-lucide="mic" class="w-4 h-4 shrink-0"></i>
+        <span>Voice to Text</span>
+      </button>
+    </nav>
+
+    <div class="p-3 border-t border-zinc-800/60 space-y-2">
+      <!-- Logged-in User Profile Card -->
+      <div id="sidebarUserCard" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img id="userAvatarImg" src="" alt="User" class="hidden w-7 h-7 rounded-full object-cover border border-zinc-700 shrink-0" />
+          <div id="userAvatarInitials" class="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-cyan-500 flex items-center justify-center text-[11px] font-bold text-white shrink-0">U</div>
+          <div class="min-w-0">
+            <div id="userDisplayName" class="text-xs font-semibold text-white truncate">User</div>
+            <div id="userEmailLabel" class="text-[10px] text-zinc-400 truncate">you@gmail.com</div>
+          </div>
+        </div>
+        <button id="signOutBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0" title="Sign Out">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <button id="openApiModalBtn" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-surface-850 hover:bg-surface-800 border border-zinc-800 hover:border-violet-500/40 transition text-left">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="apiStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <div class="truncate">
+            <div id="apiStatusTitle" class="text-xs font-medium text-zinc-200 truncate">Connect Free API</div>
+            <div id="apiStatusSub" class="text-[11px] text-zinc-500 truncate">Fish / Groq / 11Labs / Cartesia</div>
+          </div>
+        </div>
+        <i data-lucide="key-round" class="w-4 h-4 text-zinc-400 shrink-0"></i>
+      </button>
+
+      <button id="openDeployModalBtn" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-surface-800 transition">
+        <i data-lucide="globe" class="w-3.5 h-3.5 text-cyan-400"></i>
+        <span>GitHub Pages Guide</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Sidebar Backdrop for Mobile -->
+  <div id="sidebarBackdrop" class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"></div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 min-w-0 flex flex-col min-h-screen">
+
+    <!-- ===================== VIEW 1: CLONE VOICE ===================== -->
+    <section id="view-clone" class="tab-view flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 text-xs font-medium mb-1">
+            <span class="inline-flex items-center gap-1 text-violet-400">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Instant Voice Cloning</span>
+            </span>
+            <span id="cloneProviderPill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Fish Audio &middot; Free Cloning
+            </span>
+          </div>
+          <h2 class="text-2xl font-bold tracking-tight text-white">Clone a Voice</h2>
+          <p class="text-sm text-zinc-400 mt-0.5">Upload audio/video or record directly. Select a clean 10s – 60s clip and save it straight to your Voice Library.</p>
+        </div>
+        <button id="cloneGoLibraryBtn" class="self-start sm:self-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium bg-surface-850 border border-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-white transition">
+          <i data-lucide="library" class="w-3.5 h-3.5"></i>
+          <span>Open Library</span>
+        </button>
+      </div>
+
+      <!-- Provider Tier Notice Banner (shown when ElevenLabs/Cartesia selected) -->
+      <div id="cloneFreeTipBanner" class="hidden rounded-xl px-4 py-3 bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <span id="cloneFreeTipText">ElevenLabs Free plan supports TTS &amp; STT only (cloning needs Starter). Switch to Fish Audio for 100% free instant voice cloning.</span>
+        <button id="switchToFishBtn" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition shrink-0">
+          Switch to Fish Audio (Free)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left Column: Audio / Video Capture & Trimmer -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="inline-flex p-1 rounded-xl bg-surface-950 border border-zinc-800">
+                <button id="modeUploadBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition flex items-center gap-1.5">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>Upload File</span>
+                </button>
+                <button id="modeRecordBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition flex items-center gap-1.5">
+                  <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+                  <span>Record Mic</span>
+                </button>
+              </div>
+              <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-surface-800 text-zinc-300 border border-zinc-700/70">
+                10s min &middot; 60s max
+              </span>
+            </div>
+
+            <!-- Upload Dropzone -->
+            <div id="uploadPanel" class="space-y-3">
+              <label for="cloneFileInput" id="cloneDropzone" class="flex flex-col items-center justify-center gap-2.5 p-8 rounded-xl border-2 border-dashed border-zinc-700/80 hover:border-violet-500/70 bg-surface-950/60 hover:bg-violet-500/5 transition cursor-pointer text-center">
+                <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400">
+                  <i data-lucide="file-audio" class="w-6 h-6"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-semibold text-zinc-100">Drop audio or video file here, or click to browse</p>
+                  <p class="text-xs text-zinc-400 mt-1">Supports MP3, WAV, M4A, OGG, WEBM, MP4, MOV &mdash; longer videos can be trimmed below</p>
+                </div>
+                <input id="cloneFileInput" type="file" accept="audio/*,video/*" class="hidden" />
+              </label>
+            </div>
+
+            <!-- Record Panel -->
+            <div id="recordPanel" class="hidden space-y-4">
+              <div class="p-6 rounded-xl bg-surface-950 border border-zinc-800 flex flex-col items-center gap-4">
+                <canvas id="recVisualizer" width="460" height="72" class="w-full h-18 rounded-lg bg-surface-900 border border-zinc-800/80"></canvas>
+                <div class="flex items-center gap-3">
+                  <span id="recTimer" class="font-mono text-2xl font-bold text-white">00:00</span>
+                  <span class="text-xs text-zinc-500">/ 01:00</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-surface-800 overflow-hidden">
+                  <div id="recProgressBar" class="h-full w-0 bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-150"></div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <button id="startRecBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 transition">
+                    <i data-lucide="circle-dot" class="w-4 h-4"></i>
+                    <span>Start Recording</span>
+                  </button>
+                  <button id="stopRecBtn" class="hidden inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-zinc-100 hover:bg-white text-zinc-950 transition">
+                    <i data-lucide="square" class="w-4 h-4 fill-current"></i>
+                    <span>Stop</span>
+                  </button>
+                </div>
+                <p class="text-xs text-zinc-400 text-center">Speak clearly in a quiet room for at least 10 seconds (up to 60 seconds).</p>
+              </div>
+            </div>
+
+            <!-- Decoding Loader -->
+            <div id="decodeLoader" class="hidden items-center justify-center gap-3 p-4 rounded-xl bg-surface-950 border border-zinc-800 text-sm text-zinc-300">
+              <span class="w-4 h-4 border-2 border-violet-400 border-t-transparent rounded-full animate-spin"></span>
+              <span id="decodeLoaderText">Extracting &amp; analyzing audio track...</span>
+            </div>
+
+            <!-- Interactive Waveform Trimmer -->
+            <div id="trimmerBox" class="hidden space-y-3 pt-2 border-t border-zinc-800/80">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="scissors" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+                  <span id="trimFileName" class="text-xs font-semibold text-zinc-200 truncate max-w-[200px]">audio.wav</span>
+                  <span id="trimTotalDur" class="text-[11px] text-zinc-500 font-mono">00:00</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="autoFit60Btn" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition">
+                    Auto-Fit 60s
+                  </button>
+                  <button id="clearAudioBtn" class="px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                    Remove
+                  </button>
+                </div>
+              </div>
+
+              <div id="waveformWrap" class="relative h-24 rounded-xl bg-surface-950 border border-zinc-800 overflow-hidden select-none">
+                <canvas id="waveformCanvas" class="w-full h-full block"></canvas>
+                <div id="trimMaskLeft" class="absolute inset-y-0 left-0 bg-black/65 pointer-events-none"></div>
+                <div id="trimMaskRight" class="absolute inset-y-0 right-0 bg-black/65 pointer-events-none"></div>
+                <div id="trimPlayhead" class="hidden absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_#fff] pointer-events-none"></div>
+                <div id="trimRegion" class="absolute inset-y-0 border-y-2 border-violet-500 pointer-events-none"></div>
+                <div id="trimHandleStart" class="trim-handle absolute inset-y-0 w-3.5 -ml-1.5 bg-violet-500 hover:bg-violet-400 rounded-l flex items-center justify-center shadow-lg">
+                  <div class="w-0.5 h-6 bg-white/80 rounded-full"></div>
+                </div>
+                <div id="trimHandleEnd" class="trim-handle absolute inset-y-0 w-3.5 -ml-1.5 bg-cyan-400 hover:bg-cyan-300 rounded-r flex items-center justify-center shadow-lg">
+                  <div class="w-0.5 h-6 bg-zinc-950/80 rounded-full"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <button id="trimPreviewBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-800 hover:bg-surface-700 text-white border border-zinc-700 transition">
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                    <span id="trimPreviewLabel">Preview Clip</span>
+                  </button>
+                  <div class="flex items-center gap-1.5 text-xs font-mono text-zinc-400 bg-surface-950 px-2.5 py-1.5 rounded-lg border border-zinc-800">
+                    <span id="trimStartLabel" class="text-violet-400">0:00.0</span>
+                    <span>&rarr;</span>
+                    <span id="trimEndLabel" class="text-cyan-400">0:00.0</span>
+                  </div>
+                </div>
+                <div id="trimValidityBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <span id="trimSelectedDur">0.0s</span>
+                </div>
+              </div>
+              <p id="trimHintMsg" class="text-xs text-zinc-400"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Voice Details Form -->
+        <div class="lg:col-span-5">
+          <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4 text-violet-400"></i>
+              <span>Voice Details</span>
+            </h3>
+
+            <div class="space-y-1.5">
+              <label for="voiceNameInput" class="block text-xs font-medium text-zinc-300">Voice Name <span class="text-rose-400">*</span></label>
+              <input id="voiceNameInput" type="text" placeholder="e.g. Rahim Studio Narrator" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm text-white placeholder-zinc-500" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="space-y-1.5">
+                <label for="voiceLangSelect" class="block text-xs font-medium text-zinc-300">Language / Accent</label>
+                <select id="voiceLangSelect" class="w-full px-2.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-xs text-white">
+                  <option value="Bengali (Bangladesh)">Bengali (Bangladesh)</option>
+                  <option value="Bengali (India)">Bengali (India)</option>
+                  <option value="English (US)">English (US)</option>
+                  <option value="English (UK)">English (UK)</option>
+                  <option value="English (South Asian)">English (South Asian)</option>
+                  <option value="Hindi">Hindi</option>
+                  <option value="Urdu">Urdu</option>
+                  <option value="Arabic">Arabic</option>
+                  <option value="Spanish">Spanish</option>
+                  <option value="French">French</option>
+                  <option value="Japanese">Japanese</option>
+                  <option value="Multilingual">Multilingual</option>
+                </select>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="voiceGenderSelect" class="block text-xs font-medium text-zinc-300">Gender</label>
+                <select id="voiceGenderSelect" class="w-full px-2.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-xs text-white">
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="neutral">Neutral</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="voiceStyleSelect" class="block text-xs font-medium text-zinc-300">Use Case / Style</label>
+              <select id="voiceStyleSelect" class="w-full px-2.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-xs text-white">
+                <option value="narration">Narration &amp; Documentary</option>
+                <option value="conversational">Conversational &amp; Podcast</option>
+                <option value="social_media">Social Media &amp; Reels</option>
+                <option value="news">News &amp; Broadcast</option>
+                <option value="storytelling">Storytelling &amp; Audiobook</option>
+                <option value="commercial">Commercial &amp; Promo</option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="voiceDescInput" class="block text-xs font-medium text-zinc-300">Description (Optional)</label>
+              <textarea id="voiceDescInput" rows="2" placeholder="Warm, calm Bangladeshi voice suitable for storytelling..." class="w-full px-3.5 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm text-white placeholder-zinc-500 resize-none"></textarea>
+            </div>
+
+            <label class="flex items-center justify-between p-3 rounded-xl bg-surface-950 border border-zinc-800 cursor-pointer">
+              <div>
+                <div class="text-xs font-medium text-zinc-200">Enhance / Denoise Audio</div>
+                <div class="text-[11px] text-zinc-500">Clean up light room noise during cloning</div>
+              </div>
+              <input id="removeNoiseToggle" type="checkbox" class="w-4 h-4 accent-violet-500 rounded" />
+            </label>
+
+            <button id="createVoiceBtn" class="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-lg shadow-violet-600/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span id="createVoiceBtnText">Create Voice</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 2: VOICE LIBRARY ===================== -->
+    <section id="view-library" class="tab-view hidden flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold tracking-tight text-white">Voice Library</h2>
+          <p id="librarySubtitle" class="text-sm text-zinc-400 mt-0.5">Preview every voice in your active provider account and jump straight into Text-to-Speech.</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button id="refreshLibraryBtn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-850 hover:bg-surface-800 border border-zinc-800 text-zinc-200 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>Refresh</span>
+          </button>
+          <button id="libraryNewCloneBtn" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white shadow-lg shadow-violet-600/20 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Clone New Voice</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="librarySearchInput" type="text" placeholder="Search voices by name, language, accent..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-900 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm text-white placeholder-zinc-500" />
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-surface-900 border border-zinc-800 self-start">
+          <button data-cat="all" class="lib-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition">All</button>
+          <button data-cat="cloned" class="lib-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Cloned</button>
+          <button data-cat="premade" class="lib-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Library</button>
+        </div>
+      </div>
+
+      <div id="libraryGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+
+      <!-- Empty / Connect API State -->
+      <div id="libraryEmptyState" class="hidden rounded-2xl bg-surface-900 border border-zinc-800 p-10 text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 mx-auto">
+          <i data-lucide="key-round" class="w-6 h-6"></i>
+        </div>
+        <h3 id="libraryEmptyTitle" class="text-base font-semibold text-white">Connect a Free API Key</h3>
+        <p id="libraryEmptySub" class="text-sm text-zinc-400 max-w-md mx-auto">Connect Fish Audio (100% free voice cloning + TTS), ElevenLabs, or Cartesia to load your voices.</p>
+        <button id="libraryConnectApiBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition">
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+          <span>Connect Free API</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 3: TEXT TO SPEECH ===================== -->
+    <section id="view-tts" class="tab-view hidden flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-bold tracking-tight text-white">Text to Speech</h2>
+          <p class="text-sm text-zinc-400 mt-0.5">Type or paste Bengali, English, or multilingual text and generate speech using any voice from your library.</p>
+        </div>
+        <div id="ttsActiveVoiceBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-900 border border-zinc-800 text-xs text-zinc-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Selected: <strong id="ttsSelectedVoiceName" class="text-white">None</strong></span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Text Box + Output Player -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+          <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <label for="ttsTextInput" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Script / Text</label>
+              <div class="flex items-center gap-2">
+                <span id="ttsCharCount" class="text-xs font-mono text-zinc-500">0 chars</span>
+                <button id="ttsClearBtn" class="text-xs text-zinc-400 hover:text-white transition">Clear</button>
+              </div>
+            </div>
+            <textarea id="ttsTextInput" rows="9" placeholder="Write your Bengali or English script here...&#10;&#10;Example: আসসালামু আলাইকুম, স্বাগতম আমাদের ফ্রি ভয়েস ক্লোনিং স্টুডিওতে।" class="w-full p-4 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm leading-relaxed text-white placeholder-zinc-500 resize-y"></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <select id="ttsModelSelect" class="px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-xs font-medium text-zinc-200"></select>
+              <button id="ttsGenerateBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-violet-600 to-cyan-500 hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-lg shadow-violet-600/20 transition">
+                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                <span id="ttsGenerateBtnText">Generate Speech</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Generated Audio Output -->
+          <div id="ttsOutputBox" class="hidden bg-surface-900 border border-emerald-500/30 rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span class="text-sm font-semibold text-white">Generated Audio</span>
+                <span id="ttsOutputMeta" class="text-xs text-zinc-400"></span>
+              </div>
+              <a id="ttsDownloadLink" download="voxclone_speech.mp3" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Download MP3</span>
+              </a>
+            </div>
+            <audio id="ttsAudioPlayer" controls class="w-full h-10"></audio>
+          </div>
+
+          <!-- Session Generation History -->
+          <div id="ttsHistoryBox" class="hidden bg-surface-900 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+            <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Recent Generations</div>
+            <div id="ttsHistoryList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Right: Voice Selector List + Voice Settings -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-cyan-400"></i>
+                <span>Select Voice from Library</span>
+              </h3>
+              <button id="ttsRefreshVoicesBtn" class="text-xs text-violet-400 hover:text-violet-300 transition">Sync</button>
+            </div>
+            <input id="ttsVoiceSearch" type="text" placeholder="Filter voices..." class="w-full px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-xs text-white placeholder-zinc-500" />
+            <div id="ttsVoiceList" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-4 space-y-3.5">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-violet-400"></i>
+              <span>Voice Settings</span>
+            </h3>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-zinc-300">Stability / Consistency</span>
+                <span id="valStability" class="font-mono text-violet-400">0.50</span>
+              </div>
+              <input id="sliderStability" type="range" min="0" max="1" step="0.05" value="0.50" class="studio-slider w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-zinc-300">Similarity / Clarity</span>
+                <span id="valSimilarity" class="font-mono text-violet-400">0.75</span>
+              </div>
+              <input id="sliderSimilarity" type="range" min="0" max="1" step="0.05" value="0.75" class="studio-slider w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-zinc-300">Expressiveness / Style</span>
+                <span id="valStyle" class="font-mono text-violet-400">0.70</span>
+              </div>
+              <input id="sliderStyle" type="range" min="0" max="1" step="0.05" value="0.70" class="studio-slider w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-zinc-300">Speed</span>
+                <span id="valSpeed" class="font-mono text-violet-400">1.00x</span>
+              </div>
+              <input id="sliderSpeed" type="range" min="0.7" max="1.3" step="0.05" value="1.00" class="studio-slider w-full" />
+            </div>
+
+            <label class="flex items-center justify-between pt-1 cursor-pointer">
+              <span class="text-xs text-zinc-300">Speaker Boost / Normalize</span>
+              <input id="speakerBoostToggle" type="checkbox" checked class="w-4 h-4 accent-violet-500 rounded" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== VIEW 4: VOICE TO TEXT ===================== -->
+    <section id="view-stt" class="tab-view hidden flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl w-full mx-auto space-y-6">
+      <div>
+        <h2 class="text-2xl font-bold tracking-tight text-white">Voice to Text</h2>
+        <p class="text-sm text-zinc-400 mt-0.5">Transcribe audio or video into accurate Bengali, English, or multilingual text using Free Groq Whisper, ElevenLabs, Fish Audio, or Cartesia.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Input Column -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-5 space-y-4">
+            <label for="sttFileInput" class="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-zinc-700/80 hover:border-cyan-500/70 bg-surface-950/60 hover:bg-cyan-500/5 transition cursor-pointer text-center">
+              <div class="w-11 h-11 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-semibold text-zinc-100">Upload Audio or Video</p>
+              <p id="sttFileNameLabel" class="text-xs text-zinc-400">MP3, WAV, M4A, MP4, WEBM</p>
+              <input id="sttFileInput" type="file" accept="audio/*,video/*" class="hidden" />
+            </label>
+
+            <div class="flex items-center gap-2">
+              <div class="h-px flex-1 bg-zinc-800"></div>
+              <span class="text-[11px] text-zinc-500 uppercase">or record</span>
+              <div class="h-px flex-1 bg-zinc-800"></div>
+            </div>
+
+            <div class="flex items-center justify-between p-3 rounded-xl bg-surface-950 border border-zinc-800">
+              <div class="flex items-center gap-2.5">
+                <span id="sttRecDot" class="w-2.5 h-2.5 rounded-full bg-zinc-600"></span>
+                <span id="sttRecTimer" class="font-mono text-sm text-zinc-200">00:00</span>
+              </div>
+              <button id="sttRecordToggleBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+                <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+                <span id="sttRecordLabel">Record Mic</span>
+              </button>
+            </div>
+
+            <div class="space-y-1">
+              <label for="sttProviderSelect" class="text-xs font-medium text-zinc-300">STT Engine</label>
+              <select id="sttProviderSelect" class="w-full px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 text-xs text-white focus:border-cyan-500 focus:outline-none">
+                <option value="groq">Groq Whisper v3 Turbo (100% Free &amp; Fastest)</option>
+                <option value="elevenlabs">ElevenLabs Scribe (Free 10K credits/mo)</option>
+                <option value="cartesia">Cartesia Ink-Whisper (Free 20K credits/mo)</option>
+                <option value="fish">Fish Audio Transcribe 2 Pro</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label for="sttModelSelect" class="text-xs font-medium text-zinc-300">Model</label>
+                <select id="sttModelSelect" class="w-full px-2.5 py-2 rounded-xl bg-surface-950 border border-zinc-800 text-xs text-white focus:border-cyan-500 focus:outline-none"></select>
+              </div>
+              <div class="space-y-1">
+                <label for="sttLangSelect" class="text-xs font-medium text-zinc-300">Language</label>
+                <select id="sttLangSelect" class="w-full px-2.5 py-2 rounded-xl bg-surface-950 border border-zinc-800 text-xs text-white focus:border-cyan-500 focus:outline-none">
+                  <option value="">Auto Detect</option>
+                  <option value="bn">Bengali (Bangla)</option>
+                  <option value="en">English</option>
+                  <option value="hi">Hindi</option>
+                  <option value="ur">Urdu</option>
+                  <option value="ar">Arabic</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-xs text-zinc-300">Speaker Diarization (when supported)</span>
+              <input id="sttDiarizeToggle" type="checkbox" class="w-4 h-4 accent-cyan-500 rounded" />
+            </label>
+
+            <button id="sttTranscribeBtn" class="w-full py-3 px-4 rounded-xl text-sm font-semibold bg-gradient-to-r from-cyan-600 to-violet-600 hover:brightness-110 disabled:opacity-45 text-white shadow-lg shadow-cyan-600/20 transition flex items-center justify-center gap-2">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span id="sttTranscribeBtnText">Transcribe Audio</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Output Column -->
+        <div class="lg:col-span-7">
+          <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-5 flex flex-col gap-3 h-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Transcript</span>
+                <span id="sttDetectedLang" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="sttCopyBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface-800 hover:bg-surface-700 text-zinc-200 transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>Copy</span>
+                </button>
+                <button id="sttSendToTtsBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-violet-600/20 hover:bg-violet-600/35 text-violet-300 border border-violet-500/30 transition">
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  <span>Use in TTS</span>
+                </button>
+              </div>
+            </div>
+            <textarea id="sttOutputText" rows="12" placeholder="Transcribed text will appear here..." class="w-full flex-1 p-4 rounded-xl bg-surface-950 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-sm leading-relaxed text-white placeholder-zinc-500 resize-y"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== FREE MULTI-PROVIDER API KEY MODAL ===================== -->
+  <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-lg bg-surface-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-2xl my-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Free API Connections</h3>
+            <p class="text-xs text-zinc-400">Keys stay in your browser only &mdash; add any free key you want</p>
+          </div>
+        </div>
+        <button id="closeApiModalBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Provider Tabs inside Modal -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-surface-950 border border-zinc-800">
+        <button data-api-tab="fish" class="api-tab-btn px-2 py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition">Fish Audio</button>
+        <button data-api-tab="groq" class="api-tab-btn px-2 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Groq STT</button>
+        <button data-api-tab="elevenlabs" class="api-tab-btn px-2 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">ElevenLabs</button>
+        <button data-api-tab="cartesia" class="api-tab-btn px-2 py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">Cartesia</button>
+      </div>
+
+      <!-- Provider Free Tier Info Card -->
+      <div id="apiProviderInfo" class="p-3.5 rounded-xl bg-surface-950 border border-zinc-800 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="apiProviderName" class="text-xs font-bold text-white">Fish Audio</span>
+          <span id="apiProviderBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">100% Free Clone + TTS</span>
+        </div>
+        <p id="apiProviderDesc" class="text-[11px] text-zinc-400 leading-relaxed"></p>
+        <a id="apiProviderLink" href="https://fish.audio/app/api-keys" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400 hover:underline">
+          <span>Get Free API Key</span>
+          <i data-lucide="external-link" class="w-3 h-3"></i>
+        </a>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="apiKeyInput" id="apiKeyLabel" class="block text-xs font-medium text-zinc-300">API Key</label>
+        <div class="relative">
+          <input id="apiKeyInput" type="password" placeholder="Paste your free API key..." class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-sm font-mono text-white placeholder-zinc-600" />
+          <button id="toggleApiVisibilityBtn" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-white">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="apiTestFeedback" class="hidden text-xs px-3 py-2 rounded-xl border"></div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="clearApiKeyBtn" class="px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition">Disconnect</button>
+        <button id="saveApiKeyBtn" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition flex items-center gap-2">
+          <span id="saveApiKeyText">Verify &amp; Save</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== DELETE VOICE CONFIRM MODAL ===================== -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-surface-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-2xl">
+      <h3 class="text-base font-bold text-white">Delete Cloned Voice?</h3>
+      <p id="deleteModalMsg" class="text-sm text-zinc-400">This will permanently remove this voice from your account.</p>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelDeleteBtn" class="px-4 py-2 rounded-xl text-xs font-medium bg-surface-800 hover:bg-surface-700 text-zinc-200 transition">Cancel</button>
+        <button id="confirmDeleteBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== GITHUB PAGES DEPLOY GUIDE MODAL ===================== -->
+  <div id="deployModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg bg-surface-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i>
+          <span>Host Free on GitHub Pages</span>
+        </h3>
+        <button id="closeDeployModalBtn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <ol class="space-y-2.5 text-xs text-zinc-300 list-decimal list-inside leading-relaxed">
+        <li>Create a new public repository on <strong>GitHub.com</strong> (e.g. <code class="px-1.5 py-0.5 rounded bg-surface-800 text-cyan-300">voxclone-studio</code>).</li>
+        <li>Upload this single file renamed as <code class="px-1.5 py-0.5 rounded bg-surface-800 text-cyan-300">index.html</code> to the repository root.</li>
+        <li>Open <strong>Settings &rarr; Pages</strong>, set Source to <strong>Deploy from a branch</strong>, select <code class="px-1.5 py-0.5 rounded bg-surface-800 text-violet-300">main</code> / <code class="px-1.5 py-0.5 rounded bg-surface-800 text-violet-300">/ (root)</code>, and click <strong>Save</strong>.</li>
+        <li>Within 1 minute your free domain <code class="px-1.5 py-0.5 rounded bg-surface-800 text-emerald-300">https://username.github.io/voxclone-studio/</code> goes live with HTTPS (required for microphone recording).</li>
+      </ol>
+      <div class="flex justify-end">
+        <button id="closeDeployModalOk" class="px-4 py-2 rounded-xl text-xs font-semibold bg-surface-800 hover:bg-surface-700 text-white transition">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== FIREBASE GOOGLE AUTH SETUP MODAL ===================== -->
+  <div id="firebaseModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-lg bg-surface-900 border border-zinc-800 rounded-2xl p-6 space-y-4 shadow-2xl my-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Enable Live Google (Gmail) Login</h3>
+            <p class="text-xs text-zinc-400">100% Free Firebase Auth (50,000 free users/mo)</p>
+          </div>
+        </div>
+        <button id="closeFirebaseModalBtn" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <ol class="space-y-1.5 text-[11px] text-zinc-300 list-decimal list-inside leading-relaxed bg-surface-950 p-3.5 rounded-xl border border-zinc-800">
+        <li>Open <a href="https://console.firebase.google.com/" target="_blank" rel="noopener" class="text-cyan-400 hover:underline">console.firebase.google.com</a> &rarr; <strong>Add Project</strong> (Free Spark plan).</li>
+        <li>Go to <strong>Authentication &rarr; Sign-in method</strong> and enable <strong>Google</strong> &amp; <strong>Email/Password</strong>.</li>
+        <li>Under <strong>Authentication &rarr; Settings &rarr; Authorized domains</strong>, add <code class="px-1 py-0.5 rounded bg-surface-800 text-emerald-300">sadik011927.github.io</code>.</li>
+        <li>Go to <strong>Project Settings &rarr; Your apps &rarr; Web (&lt;/&gt;)</strong> and paste the config values below.</li>
+      </ol>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label for="fbApiKey" class="block text-[11px] font-medium text-zinc-300">apiKey</label>
+          <input id="fbApiKey" type="text" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-xs font-mono text-white" />
+        </div>
+        <div class="space-y-1">
+          <label for="fbAuthDomain" class="block text-[11px] font-medium text-zinc-300">authDomain</label>
+          <input id="fbAuthDomain" type="text" placeholder="your-app.firebaseapp.com" class="w-full px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-xs font-mono text-white" />
+        </div>
+        <div class="space-y-1">
+          <label for="fbProjectId" class="block text-[11px] font-medium text-zinc-300">projectId</label>
+          <input id="fbProjectId" type="text" placeholder="your-app-id" class="w-full px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-xs font-mono text-white" />
+        </div>
+        <div class="space-y-1">
+          <label for="fbAppId" class="block text-[11px] font-medium text-zinc-300">appId</label>
+          <input id="fbAppId" type="text" placeholder="1:123456:web:abcdef" class="w-full px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-xs font-mono text-white" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button id="copyFbSnippetBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-surface-800 hover:bg-surface-700 text-cyan-300 transition">
+          Copy Code for index.html
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="clearFbConfigBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition">Reset</button>
+          <button id="saveFbConfigBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition">Save &amp; Enable Google Login</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Hidden global audio element for library previews -->
+  <audio id="globalPreviewAudio" class="hidden"></audio>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Optional: Paste your free Firebase Web Config here before uploading to GitHub Pages
+      // so ALL visitors can sign in with Google (Gmail) immediately without any setup!
+      const DEFAULT_FIREBASE_CONFIG = {
+        apiKey: 'AIzaSyAeC-Az7RX4bH9pTyFcVef1CH3q7AwBtdA',
+        authDomain: 'voxclone-studio.firebaseapp.com',
+        projectId: 'voxclone-studio',
+        storageBucket: 'voxclone-studio.firebasestorage.app',
+        messagingSenderId: '1054908899123',
+        appId: '1:1054908899123:web:6d75586899442337c3a846',
+      };
+
+      const AUTH_STORAGE = {
+        fbConfig: 'voxclone_firebase_config',
+        localUsers: 'voxclone_local_users',
+        localSession: 'voxclone_local_session',
+      };
+
+      const MIN_CLIP_SEC = 10;
+      const MAX_CLIP_SEC = 60;
+
+      const PROVIDERS = {
+        fish: {
+          name: 'Fish Audio',
+          short: 'Fish Audio (Free)',
+          badge: '100% Free Clone + TTS',
+          desc: 'No credit card required. Create up to 10 instant cloned voices free and synthesize unlimited Bengali & multilingual speech on s3-pro-free.',
+          keyUrl: 'https://fish.audio/app/api-keys',
+          keyPlaceholder: 'Paste your Fish Audio API token...',
+          freeCloning: true,
+          ttsModels: [
+            { id: 's3-pro-free', label: 'S3 Pro Free ($0 Free Tier — 68+ Languages)' },
+            { id: 's3-pro', label: 'S3 Pro (Production Low-Latency)' },
+            { id: 's2.1-pro', label: 'S2.1 Pro (80+ Languages)' },
+          ],
+          sttModels: [
+            { id: 'transcribe-2-pro', label: 'Transcribe 2 Pro' },
+          ],
+        },
+        elevenlabs: {
+          name: 'ElevenLabs',
+          short: 'ElevenLabs',
+          badge: 'Free 10K Credits/mo',
+          desc: 'Free plan includes 10,000 monthly credits for premade TTS & Scribe STT. Instant Voice Cloning requires Starter ($5/mo) or higher.',
+          keyUrl: 'https://elevenlabs.io/app/settings/api-keys',
+          keyPlaceholder: 'sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+          freeCloning: false,
+          ttsModels: [
+            { id: 'eleven_v3', label: 'Eleven v3 (Best Bengali & Expressive)' },
+            { id: 'eleven_multilingual_v2', label: 'Eleven Multilingual v2 (Stable)' },
+            { id: 'eleven_flash_v2_5', label: 'Eleven Flash v2.5 (Fastest)' },
+          ],
+          sttModels: [
+            { id: 'scribe_v2', label: 'Scribe v2 (90+ Languages)' },
+            { id: 'scribe_v3', label: 'Scribe v3 (Highest Accuracy)' },
+            { id: 'scribe_v1', label: 'Scribe v1' },
+          ],
+        },
+        cartesia: {
+          name: 'Cartesia',
+          short: 'Cartesia',
+          badge: 'Free 20K Credits/mo',
+          desc: 'Free plan includes 20,000 monthly credits (~27 min TTS or ~111 min STT) on Sonic 3 & Ink-Whisper. Instant cloning requires Pro ($5/mo).',
+          keyUrl: 'https://play.cartesia.ai/keys',
+          keyPlaceholder: 'sk_car_xxxxxxxxxxxxxxxxxxxxxxxx',
+          freeCloning: false,
+          ttsModels: [
+            { id: 'sonic-3', label: 'Sonic 3 (44 Languages, Ultra-Fast)' },
+            { id: 'sonic-2', label: 'Sonic 2' },
+          ],
+          sttModels: [
+            { id: 'ink-whisper', label: 'Ink-Whisper (Fast Multilingual)' },
+          ],
+        },
+        groq: {
+          name: 'Groq Whisper STT',
+          short: 'Groq (Free STT)',
+          badge: '100% Free Whisper STT',
+          desc: 'Completely free API key for ultra-fast Whisper Large v3 Turbo speech-to-text in Bengali, English, and 99 languages. No credit card needed.',
+          keyUrl: 'https://console.groq.com/keys',
+          keyPlaceholder: 'gsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+          freeCloning: false,
+          ttsModels: [],
+          sttModels: [
+            { id: 'whisper-large-v3-turbo', label: 'Whisper Large v3 Turbo (Free & Fast)' },
+            { id: 'whisper-large-v3', label: 'Whisper Large v3 (Best Bengali)' },
+          ],
+        },
+      };
+
+      const STORAGE_KEYS = {
+        provider: 'voxclone_active_provider',
+        fish: 'voxclone_key_fish',
+        elevenlabs: 'voxclone_elevenlabs_api_key',
+        cartesia: 'voxclone_key_cartesia',
+        groq: 'voxclone_key_groq',
+      };
+
+      // ===================== STATE =====================
+      const state = {
+        provider: 'fish',
+        modalProvider: 'fish',
+        keys: { fish: '', elevenlabs: '', cartesia: '', groq: '' },
+        activeTab: 'clone',
+        voices: [],
+        libraryFilter: 'all',
+        librarySearch: '',
+        selectedVoiceId: '',
+        playingVoiceId: null,
+        pendingDeleteVoiceId: null,
+        // Clone audio / trimmer
+        audioBuffer: null,
+        rawFileName: '',
+        trimStart: 0,
+        trimEnd: 0,
+        isDraggingHandle: null,
+        previewSource: null,
+        previewCtx: null,
+        previewStartTime: 0,
+        previewRaf: null,
+        // Clone recorder
+        mediaRecorder: null,
+        recChunks: [],
+        recStream: null,
+        recInterval: null,
+        recSeconds: 0,
+        recAnalyser: null,
+        recVizRaf: null,
+        // STT
+        sttBlob: null,
+        sttFileName: '',
+        sttRecorder: null,
+        sttStream: null,
+        sttChunks: [],
+        sttInterval: null,
+        sttSeconds: 0,
+        // TTS history & local previews
+        ttsHistory: [],
+        localPreviewUrls: {},
+        // Auth state
+        authMode: 'login',
+        currentUser: null,
+        firebaseAuth: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      // ===================== INDEXEDDB FOR LOCAL CLONE PREVIEWS =====================
+      function openPreviewDB() {
+        return new Promise((resolve) => {
+          if (!window.indexedDB) return resolve(null);
+          const req = indexedDB.open('VoxClonePreviewsDB', 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('previews')) {
+              db.createObjectStore('previews', { keyPath: 'voice_id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        });
+      }
+
+      async function saveLocalPreview(voiceId, wavBlob) {
+        try {
+          state.localPreviewUrls[voiceId] = URL.createObjectURL(wavBlob);
+          const db = await openPreviewDB();
+          if (!db) return;
+          const tx = db.transaction('previews', 'readwrite');
+          tx.objectStore('previews').put({ voice_id: voiceId, blob: wavBlob });
+        } catch (_) {}
+      }
+
+      async function loadAllLocalPreviews() {
+        try {
+          const db = await openPreviewDB();
+          if (!db) return;
+          const tx = db.transaction('previews', 'readonly');
+          const req = tx.objectStore('previews').getAll();
+          req.onsuccess = () => {
+            (req.result || []).forEach((item) => {
+              if (item && item.voice_id && item.blob) {
+                state.localPreviewUrls[item.voice_id] = URL.createObjectURL(item.blob);
+              }
+            });
+          };
+        } catch (_) {}
+      }
+
+      async function deleteLocalPreview(voiceId) {
+        try {
+          delete state.localPreviewUrls[voiceId];
+          const db = await openPreviewDB();
+          if (!db) return;
+          const tx = db.transaction('previews', 'readwrite');
+          tx.objectStore('previews').delete(voiceId);
+        } catch (_) {}
+      }
+
+      // ===================== HELPERS =====================
+      function showToast(message, type = 'info') {
+        const colors = {
+          success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+          error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+          info: 'bg-surface-900/95 border-violet-500/40 text-zinc-100',
+          warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl backdrop-blur flex items-center gap-2 transition-all ${colors[type] || colors.info}`;
+        el.textContent = message;
+        $('toastContainer').appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 250);
+        }, 4600);
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        const mins = Math.floor(s / 60);
+        const rem = (s % 60).toFixed(1).padStart(4, '0');
+        return `${mins}:${rem}`;
+      }
+
+      function formatClock(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(Math.floor(sec % 60)).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function safeGetStorage(key) {
+        try { return localStorage.getItem(key) || ''; } catch (_) { return ''; }
+      }
+
+      function safeSetStorage(key, val) {
+        try {
+          if (val) localStorage.setItem(key, val);
+          else localStorage.removeItem(key);
+        } catch (_) {}
+      }
+
+      function activeKey() {
+        return state.keys[state.provider] || '';
+      }
+
+      // ===================== PROVIDER SWITCHING =====================
+      function applyProviderUI() {
+        const cfg = PROVIDERS[state.provider];
+        $('providerQuickSelect').value = state.provider;
+        $('sidebarEngineSub').textContent = cfg.short;
+        $('cloneProviderPill').textContent = `${cfg.name} · ${cfg.badge}`;
+        $('cloneProviderPill').className = cfg.freeCloning
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+
+        // Show gentle free-cloning tip when ElevenLabs or Cartesia is active
+        if (!cfg.freeCloning) {
+          $('cloneFreeTipBanner').classList.remove('hidden');
+          $('cloneFreeTipText').textContent = `${cfg.name} Free plan covers TTS & STT only (cloning requires a paid plan). Switch to Fish Audio for 100% free instant voice cloning.`;
+        } else {
+          $('cloneFreeTipBanner').classList.add('hidden');
+        }
+
+        // Populate TTS models for active provider
+        $('ttsModelSelect').innerHTML = cfg.ttsModels
+          .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
+          .join('');
+
+        // Update connection indicator
+        const connected = Boolean(activeKey());
+        const dotClass = connected ? 'bg-emerald-400' : 'bg-amber-400';
+        $('apiStatusDot').className = `w-2.5 h-2.5 rounded-full shrink-0 ${dotClass}`;
+        $('mobileApiDot').className = `w-2 h-2 rounded-full ${dotClass}`;
+        $('apiStatusTitle').textContent = connected ? `${cfg.name} Connected` : `Connect ${cfg.name}`;
+        $('apiStatusSub').textContent = connected
+          ? `${state.voices.length} voices ready`
+          : 'Click to paste free API key';
+        $('mobileApiLabel').textContent = connected ? cfg.name : 'Free APIs';
+      }
+
+      function populateSttModels() {
+        const sttProv = $('sttProviderSelect').value;
+        const models = PROVIDERS[sttProv]?.sttModels || [];
+        $('sttModelSelect').innerHTML = models
+          .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`)
+          .join('');
+      }
+
+      async function setActiveProvider(prov) {
+        if (!PROVIDERS[prov]) return;
+        state.provider = prov;
+        safeSetStorage(STORAGE_KEYS.provider, prov);
+        state.voices = [];
+        state.selectedVoiceId = '';
+        $('sidebarVoiceCount').textContent = '0';
+        applyProviderUI();
+        initFirebaseIfConfigured();
+        if (!state.firebaseAuth) {
+          try {
+            const rawSess = localStorage.getItem(AUTH_STORAGE.localSession);
+            if (rawSess) {
+              const sess = JSON.parse(rawSess);
+              if (sess && sess.email) setSignedInUser(sess);
+            }
+          } catch (_) {}
+        }
+
+        if (activeKey()) {
+          await fetchVoices(true);
+        } else {
+          renderLibrary();
+          renderTtsVoiceList();
+        }
+      }
+
+      // ===================== NAVIGATION =====================
+      function switchTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll('.tab-view').forEach((sec) => {
+          sec.classList.toggle('hidden', sec.id !== `view-${tab}`);
+        });
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tab;
+          btn.className = active
+            ? 'nav-btn w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left bg-violet-500/15 text-violet-300 border border-violet-500/30'
+            : 'nav-btn w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition text-left text-zinc-400 hover:text-zinc-100 hover:bg-surface-800 border border-transparent';
+        });
+        closeMobileSidebar();
+        if (tab === 'library') renderLibrary();
+        if (tab === 'tts') renderTtsVoiceList();
+        if (tab === 'clone' && state.audioBuffer) {
+          requestAnimationFrame(drawWaveform);
+        }
+      }
+
+      function openMobileSidebar() {
+        $('sidebar').classList.remove('hidden');
+        $('sidebar').classList.add('flex');
+        $('sidebarBackdrop').classList.remove('hidden');
+      }
+
+      function closeMobileSidebar() {
+        if (window.innerWidth < 1024) {
+          $('sidebar').classList.add('hidden');
+          $('sidebar').classList.remove('flex');
+          $('sidebarBackdrop').classList.add('hidden');
+        }
+      }
+
+      // ===================== API MODAL =====================
+      function renderApiModalTab(prov) {
+        state.modalProvider = prov;
+        const cfg = PROVIDERS[prov];
+        document.querySelectorAll('.api-tab-btn').forEach((btn) => {
+          const active = btn.dataset.apiTab === prov;
+          const hasKey = Boolean(state.keys[btn.dataset.apiTab]);
+          btn.className = active
+            ? 'api-tab-btn px-2 py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white transition'
+            : `api-tab-btn px-2 py-2 rounded-lg text-xs font-semibold ${hasKey ? 'text-emerald-300' : 'text-zinc-400'} hover:text-white transition`;
+        });
+        $('apiProviderName').textContent = cfg.name;
+        $('apiProviderBadge').textContent = cfg.badge;
+        $('apiProviderDesc').textContent = cfg.desc;
+        $('apiProviderLink').href = cfg.keyUrl;
+        $('apiKeyLabel').textContent = `${cfg.name} API Key`;
+        $('apiKeyInput').placeholder = cfg.keyPlaceholder;
+        $('apiKeyInput').value = state.keys[prov] || '';
+        $('apiTestFeedback').classList.add('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openApiModal(targetProv) {
+        renderApiModalTab(targetProv || state.provider);
+        $('apiModal').classList.remove('hidden');
+      }
+
+      function closeApiModal() {
+        $('apiModal').classList.add('hidden');
+      }
+
+      function showApiFeedback(msg, ok) {
+        const box = $('apiTestFeedback');
+        box.textContent = msg;
+        box.className = ok
+          ? 'text-xs px-3 py-2 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+          : 'text-xs px-3 py-2 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-300';
+        box.classList.remove('hidden');
+      }
+
+      async function verifyAndSaveApiKey() {
+        const prov = state.modalProvider;
+        const key = $('apiKeyInput').value.trim();
+        if (!key) {
+          showApiFeedback('Please paste your API key.', false);
+          return;
+        }
+        $('saveApiKeyBtn').disabled = true;
+        $('saveApiKeyText').textContent = 'Verifying...';
+
+        try {
+          if (prov === 'fish') {
+            const res = await fetch('https://api.fish.audio/model?self=true&page_size=20', {
+              headers: { 'Authorization': `Bearer ${key}` },
+            });
+            if (!res.ok) throw new Error(`Fish Audio auth failed (${res.status})`);
+          } else if (prov === 'elevenlabs') {
+            const res = await fetch('https://api.elevenlabs.io/v1/voices', {
+              headers: { 'xi-api-key': key },
+            });
+            if (!res.ok) throw new Error(`ElevenLabs auth failed (${res.status})`);
+          } else if (prov === 'cartesia') {
+            const res = await fetch('https://api.cartesia.ai/voices', {
+              headers: { 'X-API-Key': key, 'Cartesia-Version': '2025-04-16' },
+            });
+            if (!res.ok) throw new Error(`Cartesia auth failed (${res.status})`);
+          } else if (prov === 'groq') {
+            const res = await fetch('https://api.groq.com/openai/v1/models', {
+              headers: { 'Authorization': `Bearer ${key}` },
+            });
+            if (!res.ok) throw new Error(`Groq auth failed (${res.status})`);
+          }
+
+          state.keys[prov] = key;
+          safeSetStorage(STORAGE_KEYS[prov], key);
+
+          if (prov !== 'groq') {
+            state.provider = prov;
+            safeSetStorage(STORAGE_KEYS.provider, prov);
+            applyProviderUI();
+            await fetchVoices(true);
+          } else {
+            $('sttProviderSelect').value = 'groq';
+            populateSttModels();
+          }
+
+          showApiFeedback(`${PROVIDERS[prov].name} connected!`, true);
+          showToast(`${PROVIDERS[prov].name} API key saved.`, 'success');
+          setTimeout(closeApiModal, 700);
+        } catch (err) {
+          showApiFeedback(err.message || 'Verification failed. Check your key or internet connection.', false);
+        } finally {
+          $('saveApiKeyBtn').disabled = false;
+          $('saveApiKeyText').textContent = 'Verify & Save';
+        }
+      }
+
+      // ===================== MULTI-PROVIDER VOICE LIST =====================
+      async function fetchVoices(silent = false) {
+        const key = activeKey();
+        if (!key) {
+          state.voices = [];
+          $('sidebarVoiceCount').textContent = '0';
+          applyProviderUI();
+          renderLibrary();
+          renderTtsVoiceList();
+          return;
+        }
+
+        try {
+          let normalized = [];
+
+          if (state.provider === 'fish') {
+            const [selfRes, pubRes] = await Promise.all([
+              fetch('https://api.fish.audio/model?self=true&page_size=50', {
+                headers: { 'Authorization': `Bearer ${key}` },
+              }),
+              fetch('https://api.fish.audio/model?page_size=24&sort_by=task_count', {
+                headers: { 'Authorization': `Bearer ${key}` },
+              }).catch(() => null),
+            ]);
+            if (!selfRes.ok) throw new Error(`Fish Audio error (${selfRes.status})`);
+            const selfData = await selfRes.json();
+            const selfItems = (selfData.items || []).map((m) => ({
+              voice_id: m._id,
+              name: m.title || 'Untitled Voice',
+              category: 'cloned',
+              description: m.description || '',
+              preview_url: m.samples?.[0]?.audio || '',
+              labels: {
+                language: (m.languages && m.languages[0]) || (m.tags && m.tags[0]) || 'Multilingual',
+                use_case: (m.tags && m.tags[1]) || '',
+              },
+            }));
+
+            let pubItems = [];
+            if (pubRes && pubRes.ok) {
+              const pubData = await pubRes.json();
+              const selfIds = new Set(selfItems.map((x) => x.voice_id));
+              pubItems = (pubData.items || [])
+                .filter((m) => !selfIds.has(m._id))
+                .map((m) => ({
+                  voice_id: m._id,
+                  name: m.title || 'Community Voice',
+                  category: 'premade',
+                  description: m.description || '',
+                  preview_url: m.samples?.[0]?.audio || '',
+                  labels: {
+                    language: (m.languages && m.languages[0]) || (m.tags && m.tags[0]) || 'Multilingual',
+                  },
+                }));
+            }
+            normalized = [...selfItems, ...pubItems];
+          } else if (state.provider === 'elevenlabs') {
+            const res = await fetch('https://api.elevenlabs.io/v1/voices', {
+              headers: { 'xi-api-key': key },
+            });
+            if (!res.ok) throw new Error(`ElevenLabs error (${res.status})`);
+            const data = await res.json();
+            normalized = (data.voices || []).map((v) => ({
+              voice_id: v.voice_id,
+              name: v.name,
+              category: v.category === 'cloned' ? 'cloned' : 'premade',
+              description: v.description || '',
+              preview_url: v.preview_url || '',
+              labels: v.labels || {},
+            }));
+          } else if (state.provider === 'cartesia') {
+            const res = await fetch('https://api.cartesia.ai/voices', {
+              headers: { 'X-API-Key': key, 'Cartesia-Version': '2025-04-16' },
+            });
+            if (!res.ok) throw new Error(`Cartesia error (${res.status})`);
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : (data.data || []);
+            normalized = list.map((v) => ({
+              voice_id: v.id,
+              name: v.name || 'Cartesia Voice',
+              category: v.is_owner ? 'cloned' : 'premade',
+              description: v.description || '',
+              preview_url: '',
+              labels: { language: v.language || 'en', gender: v.gender || '' },
+            }));
+          }
+
+          normalized.sort((a, b) => (a.category === 'cloned' ? 0 : 1) - (b.category === 'cloned' ? 0 : 1));
+          state.voices = normalized;
+          if (!state.voices.some((v) => v.voice_id === state.selectedVoiceId)) {
+            state.selectedVoiceId = state.voices[0]?.voice_id || '';
+          }
+          $('sidebarVoiceCount').textContent = String(state.voices.length);
+          applyProviderUI();
+          renderLibrary();
+          renderTtsVoiceList();
+          if (!silent) showToast('Voice library synced.', 'success');
+        } catch (err) {
+          if (!silent) showToast(err.message || 'Failed to sync voices.', 'error');
+        }
+      }
+
+      // ===================== AUDIO DECODING & WAV ENCODING =====================
+      async function decodeMediaFileToBuffer(fileOrBlob, fileName) {
+        $('decodeLoader').classList.remove('hidden');
+        $('decodeLoader').classList.add('flex');
+        $('decodeLoaderText').textContent = `Decoding audio from ${fileName}...`;
+        stopTrimPreview();
+
+        try {
+          const arrayBuffer = await fileOrBlob.arrayBuffer();
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          try {
+            const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+            ctx.close();
+            setLoadedAudioBuffer(decoded, fileName);
+          } catch (_) {
+            ctx.close();
+            throw new Error('Browser could not decode this format. Try MP3, WAV, M4A, or MP4.');
+          }
+        } catch (err) {
+          showToast(err.message || 'Unable to read audio track.', 'error');
+        } finally {
+          $('decodeLoader').classList.add('hidden');
+          $('decodeLoader').classList.remove('flex');
+        }
+      }
+
+      function setLoadedAudioBuffer(buffer, name) {
+        state.audioBuffer = buffer;
+        state.rawFileName = name;
+        const dur = buffer.duration;
+        state.trimStart = 0;
+        state.trimEnd = Math.min(dur, MAX_CLIP_SEC);
+
+        $('trimFileName').textContent = name;
+        $('trimTotalDur').textContent = `Total ${formatTime(dur)}`;
+        $('autoFit60Btn').classList.toggle('hidden', dur <= MAX_CLIP_SEC);
+        $('trimmerBox').classList.remove('hidden');
+
+        if (dur > MAX_CLIP_SEC) {
+          showToast(`Clip is ${dur.toFixed(1)}s — trimmed to first 60s. Drag handles to pick any 10s–60s segment.`, 'info');
+        }
+        updateTrimmerUI();
+        requestAnimationFrame(drawWaveform);
+      }
+
+      function encodeTrimmedWav(audioBuffer, startSec, endSec) {
+        const sr = audioBuffer.sampleRate;
+        const startSample = Math.max(0, Math.floor(startSec * sr));
+        const endSample = Math.min(audioBuffer.length, Math.floor(endSec * sr));
+        const length = Math.max(1, endSample - startSample);
+        const mono = new Float32Array(length);
+        const numCh = audioBuffer.numberOfChannels;
+        for (let ch = 0; ch < numCh; ch++) {
+          const chData = audioBuffer.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            mono[i] += chData[startSample + i] / numCh;
+          }
+        }
+        const wavBytes = new ArrayBuffer(44 + length * 2);
+        const view = new DataView(wavBytes);
+        const writeStr = (off, s) => {
+          for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + length * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, length * 2, true);
+
+        let offset = 44;
+        for (let i = 0; i < length; i++) {
+          const sample = Math.max(-1, Math.min(1, mono[i]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+          offset += 2;
+        }
+        return new Blob([wavBytes], { type: 'audio/wav' });
+      }
+
+      // ===================== WAVEFORM TRIMMER =====================
+      function drawWaveform() {
+        const canvas = $('waveformCanvas');
+        const wrap = $('waveformWrap');
+        if (!canvas || !wrap || !state.audioBuffer) return;
+        const rect = wrap.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const data = state.audioBuffer.getChannelData(0);
+        const bars = Math.max(60, Math.floor(w / 3));
+        const step = Math.floor(data.length / bars) || 1;
+        const mid = h / 2;
+
+        const grad = ctx.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, '#8b5cf6');
+        grad.addColorStop(0.5, '#d946ef');
+        grad.addColorStop(1, '#22d3ee');
+        ctx.fillStyle = grad;
+
+        for (let i = 0; i < bars; i++) {
+          let maxVal = 0;
+          const base = i * step;
+          for (let j = 0; j < step && base + j < data.length; j += Math.max(1, Math.floor(step / 32))) {
+            const v = Math.abs(data[base + j]);
+            if (v > maxVal) maxVal = v;
+          }
+          const barH = Math.max(4, maxVal * (h * 0.84));
+          const x = (i / bars) * w;
+          ctx.fillRect(x, mid - barH / 2, Math.max(1.5, w / bars - 1), barH);
+        }
+      }
+
+      function updateTrimmerUI() {
+        if (!state.audioBuffer) return false;
+        const dur = state.audioBuffer.duration || 1;
+        const leftPct = (state.trimStart / dur) * 100;
+        const rightPct = (state.trimEnd / dur) * 100;
+        const selectedDur = state.trimEnd - state.trimStart;
+
+        $('trimMaskLeft').style.width = `${leftPct}%`;
+        $('trimMaskRight').style.width = `${100 - rightPct}%`;
+        $('trimRegion').style.left = `${leftPct}%`;
+        $('trimRegion').style.width = `${Math.max(0, rightPct - leftPct)}%`;
+        $('trimHandleStart').style.left = `${leftPct}%`;
+        $('trimHandleEnd').style.left = `${rightPct}%`;
+
+        $('trimStartLabel').textContent = formatTime(state.trimStart);
+        $('trimEndLabel').textContent = formatTime(state.trimEnd);
+
+        const badge = $('trimValidityBadge');
+        const hint = $('trimHintMsg');
+        const valid = selectedDur >= MIN_CLIP_SEC && selectedDur <= MAX_CLIP_SEC + 0.05;
+
+        if (selectedDur < MIN_CLIP_SEC) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30';
+          $('trimSelectedDur').textContent = `${selectedDur.toFixed(1)}s (Too short)`;
+          hint.textContent = `Minimum clip length is ${MIN_CLIP_SEC} seconds. Expand the handles or record a longer sample.`;
+          hint.className = 'text-xs text-rose-400';
+        } else if (selectedDur > MAX_CLIP_SEC + 0.05) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          $('trimSelectedDur').textContent = `${selectedDur.toFixed(1)}s (Max 60s)`;
+          hint.textContent = `Maximum clip length is ${MAX_CLIP_SEC} seconds. Drag handles inward or click Auto-Fit 60s.`;
+          hint.className = 'text-xs text-amber-400';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          $('trimSelectedDur').textContent = `${selectedDur.toFixed(1)}s Ready`;
+          hint.textContent = 'Clip length is optimal (10s – 60s) for instant voice cloning.';
+          hint.className = 'text-xs text-emerald-400/90';
+        }
+        return valid;
+      }
+
+      function setupTrimmerDrag() {
+        const startDrag = (which) => (e) => {
+          e.preventDefault();
+          state.isDraggingHandle = which;
+          stopTrimPreview();
+        };
+        $('trimHandleStart').addEventListener('pointerdown', startDrag('start'));
+        $('trimHandleEnd').addEventListener('pointerdown', startDrag('end'));
+
+        window.addEventListener('pointermove', (e) => {
+          if (!state.isDraggingHandle || !state.audioBuffer) return;
+          const rect = $('waveformWrap').getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          const sec = ratio * state.audioBuffer.duration;
+          if (state.isDraggingHandle === 'start') {
+            state.trimStart = Math.max(0, Math.min(sec, state.trimEnd - 1));
+          } else {
+            state.trimEnd = Math.min(state.audioBuffer.duration, Math.max(sec, state.trimStart + 1));
+          }
+          updateTrimmerUI();
+        });
+
+        window.addEventListener('pointerup', () => {
+          state.isDraggingHandle = null;
+        });
+      }
+
+      function stopTrimPreview() {
+        if (state.previewSource) {
+          try { state.previewSource.stop(); } catch (_) {}
+          state.previewSource = null;
+        }
+        if (state.previewCtx) {
+          try { state.previewCtx.close(); } catch (_) {}
+          state.previewCtx = null;
+        }
+        if (state.previewRaf) {
+          cancelAnimationFrame(state.previewRaf);
+          state.previewRaf = null;
+        }
+        $('trimPlayhead').classList.add('hidden');
+        $('trimPreviewLabel').textContent = 'Preview Clip';
+      }
+
+      function toggleTrimPreview() {
+        if (!state.audioBuffer) return;
+        if (state.previewSource) {
+          stopTrimPreview();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const src = ctx.createBufferSource();
+        src.buffer = state.audioBuffer;
+        src.connect(ctx.destination);
+        const clipLen = Math.max(0.1, state.trimEnd - state.trimStart);
+        src.start(0, state.trimStart, clipLen);
+        state.previewCtx = ctx;
+        state.previewSource = src;
+        state.previewStartTime = ctx.currentTime;
+        $('trimPreviewLabel').textContent = 'Stop Preview';
+        $('trimPlayhead').classList.remove('hidden');
+
+        const tick = () => {
+          if (!state.previewCtx || !state.audioBuffer) return;
+          const elapsed = state.previewCtx.currentTime - state.previewStartTime;
+          const pos = state.trimStart + elapsed;
+          const pct = Math.min(100, (pos / state.audioBuffer.duration) * 100);
+          $('trimPlayhead').style.left = `${pct}%`;
+          if (elapsed < clipLen) {
+            state.previewRaf = requestAnimationFrame(tick);
+          } else {
+            stopTrimPreview();
+          }
+        };
+        state.previewRaf = requestAnimationFrame(tick);
+        src.onended = () => stopTrimPreview();
+      }
+
+      // ===================== CLONE MICROPHONE RECORDER =====================
+      async function startCloneRecording() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Microphone recording requires HTTPS (like GitHub Pages) and permission.', 'error');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.recStream = stream;
+          state.recChunks = [];
+          state.recSeconds = 0;
+
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const vizCtx = new AudioCtx();
+          const source = vizCtx.createMediaStreamSource(stream);
+          const analyser = vizCtx.createAnalyser();
+          analyser.fftSize = 128;
+          source.connect(analyser);
+          state.recAnalyser = { analyser, vizCtx };
+
+          const recorder = new MediaRecorder(stream);
+          state.mediaRecorder = recorder;
+          recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) state.recChunks.push(e.data);
+          };
+          recorder.onstop = async () => {
+            const blob = new Blob(state.recChunks, { type: recorder.mimeType || 'audio/webm' });
+            stopCloneRecorderCleanup();
+            await decodeMediaFileToBuffer(blob, `recording_${Date.now().toString().slice(-4)}.webm`);
+          };
+          recorder.start();
+
+          $('startRecBtn').classList.add('hidden');
+          $('stopRecBtn').classList.remove('hidden');
+          $('recTimer').textContent = '00:00';
+          $('recProgressBar').style.width = '0%';
+
+          clearInterval(state.recInterval);
+          state.recInterval = setInterval(() => {
+            state.recSeconds += 0.2;
+            $('recTimer').textContent = formatClock(state.recSeconds);
+            $('recProgressBar').style.width = `${Math.min(100, (state.recSeconds / MAX_CLIP_SEC) * 100)}%`;
+            if (state.recSeconds >= MAX_CLIP_SEC) stopCloneRecording();
+          }, 200);
+
+          drawMicVisualizer();
+        } catch (_) {
+          showToast('Microphone access denied or unavailable.', 'error');
+        }
+      }
+
+      function drawMicVisualizer() {
+        if (!state.recAnalyser) return;
+        const canvas = $('recVisualizer');
+        const ctx = canvas.getContext('2d');
+        const { analyser } = state.recAnalyser;
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const loop = () => {
+          if (!state.recAnalyser) return;
+          analyser.getByteFrequencyData(data);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const barW = canvas.width / data.length;
+          for (let i = 0; i < data.length; i++) {
+            const h = (data[i] / 255) * canvas.height * 0.85;
+            ctx.fillStyle = i % 2 === 0 ? '#a855f7' : '#22d3ee';
+            ctx.fillRect(i * barW, canvas.height - h, Math.max(2, barW - 2), h);
+          }
+          state.recVizRaf = requestAnimationFrame(loop);
+        };
+        state.recVizRaf = requestAnimationFrame(loop);
+      }
+
+      function stopCloneRecording() {
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+          state.mediaRecorder.stop();
+        }
+      }
+
+      function stopCloneRecorderCleanup() {
+        clearInterval(state.recInterval);
+        if (state.recVizRaf) cancelAnimationFrame(state.recVizRaf);
+        if (state.recAnalyser?.vizCtx) {
+          try { state.recAnalyser.vizCtx.close(); } catch (_) {}
+        }
+        state.recAnalyser = null;
+        if (state.recStream) {
+          state.recStream.getTracks().forEach((t) => t.stop());
+          state.recStream = null;
+        }
+        $('startRecBtn').classList.remove('hidden');
+        $('stopRecBtn').classList.add('hidden');
+      }
+
+      // ===================== CREATE VOICE (MULTI-PROVIDER) =====================
+      async function handleCreateVoice() {
+        const key = activeKey();
+        if (!key) {
+          showToast(`Connect your ${PROVIDERS[state.provider].name} API key first.`, 'warn');
+          openApiModal(state.provider);
+          return;
+        }
+        const name = $('voiceNameInput').value.trim();
+        if (!name) {
+          showToast('Please enter a voice name.', 'warn');
+          $('voiceNameInput').focus();
+          return;
+        }
+        if (!state.audioBuffer) {
+          showToast('Please upload or record a voice sample (10s – 60s).', 'warn');
+          return;
+        }
+        const clipDur = state.trimEnd - state.trimStart;
+        if (clipDur < MIN_CLIP_SEC || clipDur > MAX_CLIP_SEC + 0.05) {
+          showToast(`Selected clip must be between ${MIN_CLIP_SEC}s and ${MAX_CLIP_SEC}s.`, 'error');
+          return;
+        }
+
+        $('createVoiceBtn').disabled = true;
+        $('createVoiceBtnText').textContent = 'Cloning Voice...';
+
+        try {
+          const wavBlob = encodeTrimmedWav(state.audioBuffer, state.trimStart, state.trimEnd);
+          const langVal = $('voiceLangSelect').value;
+          const genderVal = $('voiceGenderSelect').value;
+          const styleVal = $('voiceStyleSelect').value;
+          const desc = $('voiceDescInput').value.trim() || `${langVal} cloned voice`;
+          const denoise = $('removeNoiseToggle').checked;
+          const safeFile = `${name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_sample.wav`;
+          let newVoiceId = '';
+
+          if (state.provider === 'fish') {
+            const fd = new FormData();
+            fd.append('type', 'tts');
+            fd.append('title', name);
+            fd.append('train_mode', 'fast');
+            fd.append('visibility', 'private');
+            fd.append('description', desc);
+            fd.append('enhance_audio_quality', denoise ? 'true' : 'false');
+            fd.append('tags', langVal);
+            fd.append('tags', genderVal);
+            fd.append('tags', styleVal);
+            fd.append('voices', wavBlob, safeFile);
+
+            const res = await fetch('https://api.fish.audio/model', {
+              method: 'POST',
+              headers: { 'Authorization': `Bearer ${key}` },
+              body: fd,
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err?.message || `Fish Audio cloning failed (${res.status})`);
+            }
+            const data = await res.json();
+            newVoiceId = data._id;
+          } else if (state.provider === 'elevenlabs') {
+            const fd = new FormData();
+            fd.append('name', name);
+            fd.append('files', wavBlob, safeFile);
+            fd.append('description', desc);
+            fd.append('labels', JSON.stringify({ language: langVal, gender: genderVal, use_case: styleVal }));
+            fd.append('remove_background_noise', denoise ? 'true' : 'false');
+
+            const res = await fetch('https://api.elevenlabs.io/v1/voices/add', {
+              method: 'POST',
+              headers: { 'xi-api-key': key },
+              body: fd,
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err?.detail?.message || `ElevenLabs cloning failed (${res.status})`);
+            }
+            const data = await res.json();
+            newVoiceId = data.voice_id;
+          } else if (state.provider === 'cartesia') {
+            const langCode = langVal.startsWith('Bengali') ? 'bn'
+              : langVal.startsWith('Hindi') ? 'hi'
+              : langVal.startsWith('Arabic') ? 'ar'
+              : langVal.startsWith('Spanish') ? 'es'
+              : langVal.startsWith('French') ? 'fr'
+              : langVal.startsWith('Japanese') ? 'ja' : 'en';
+            const fd = new FormData();
+            fd.append('clip', wavBlob, safeFile);
+            fd.append('name', name);
+            fd.append('description', desc);
+            fd.append('language', langCode);
+            fd.append('enhance', denoise ? 'true' : 'false');
+
+            const res = await fetch('https://api.cartesia.ai/voices/clone', {
+              method: 'POST',
+              headers: { 'X-API-Key': key, 'Cartesia-Version': '2025-04-16' },
+              body: fd,
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err?.error || `Cartesia cloning failed (${res.status})`);
+            }
+            const data = await res.json();
+            newVoiceId = data.id;
+          }
+
+          if (newVoiceId) {
+            await saveLocalPreview(newVoiceId, wavBlob);
+            state.selectedVoiceId = newVoiceId;
+          }
+          await fetchVoices(true);
+          showToast(`"${name}" cloned and saved to your Voice Library!`, 'success');
+          $('voiceNameInput').value = '';
+          $('voiceDescInput').value = '';
+          switchTab('library');
+        } catch (err) {
+          showToast(err.message || 'Voice cloning error.', 'error');
+        } finally {
+          $('createVoiceBtn').disabled = false;
+          $('createVoiceBtnText').textContent = 'Create Voice';
+        }
+      }
+
+      // ===================== VOICE LIBRARY =====================
+      function renderLibrary() {
+        const grid = $('libraryGrid');
+        const empty = $('libraryEmptyState');
+        const cfg = PROVIDERS[state.provider];
+
+        if (!activeKey()) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          $('libraryEmptyTitle').textContent = `Connect ${cfg.name} API Key`;
+          $('libraryEmptySub').textContent = cfg.desc;
+          $('libraryConnectApiBtn').classList.remove('hidden');
+          return;
+        }
+
+        const q = state.librarySearch.trim().toLowerCase();
+        const filtered = state.voices.filter((v) => {
+          if (state.libraryFilter === 'cloned' && v.category !== 'cloned') return false;
+          if (state.libraryFilter === 'premade' && v.category === 'cloned') return false;
+          if (!q) return true;
+          const hay = [v.name, v.category, v.description, ...Object.values(v.labels || {})].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+
+        if (filtered.length === 0) {
+          grid.innerHTML = '';
+          empty.classList.remove('hidden');
+          $('libraryEmptyTitle').textContent = 'No matching voices found';
+          $('libraryEmptySub').textContent = state.voices.length === 0
+            ? 'Clone your first voice in the Clone Voice tab to see it here.'
+            : 'Try clearing your search or switching the category filter.';
+          $('libraryConnectApiBtn').classList.add('hidden');
+          return;
+        }
+
+        empty.classList.add('hidden');
+        grid.innerHTML = filtered.map((v) => {
+          const isCloned = v.category === 'cloned';
+          const isPlaying = state.playingVoiceId === v.voice_id;
+          const labels = v.labels || {};
+          const tags = [labels.language, labels.accent, labels.gender, labels.use_case].filter(Boolean).slice(0, 3);
+          const hasPreview = Boolean(v.preview_url || state.localPreviewUrls[v.voice_id]);
+
+          return `
+            <div class="bg-surface-900 border ${state.selectedVoiceId === v.voice_id ? 'border-violet-500/60' : 'border-zinc-800/90'} rounded-2xl p-4 flex flex-col justify-between gap-4 hover:border-zinc-700 transition">
+              <div class="space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-sm font-semibold text-white truncate">${escapeHtml(v.name)}</h3>
+                      <span class="shrink-0 text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${isCloned ? 'bg-violet-500/20 text-violet-300 border border-violet-500/30' : 'bg-surface-800 text-zinc-400 border border-zinc-700'}">
+                        ${isCloned ? 'Cloned' : 'Library'}
+                      </span>
+                    </div>
+                    <p class="text-xs text-zinc-400 line-clamp-2 mt-1">${escapeHtml(v.description || 'Ready for multilingual speech synthesis.')}</p>
+                  </div>
+                  ${isCloned ? `
+                    <button data-delete-voice="${escapeHtml(v.voice_id)}" data-delete-name="${escapeHtml(v.name)}" class="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0" title="Delete voice">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  ` : ''}
+                </div>
+                ${tags.length ? `
+                  <div class="flex flex-wrap gap-1.5">
+                    ${tags.map((t) => `<span class="text-[11px] px-2 py-0.5 rounded-md bg-surface-950 border border-zinc-800 text-zinc-300">${escapeHtml(t)}</span>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/70">
+                <button data-play-voice="${escapeHtml(v.voice_id)}" class="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold ${isPlaying ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-surface-850 hover:bg-surface-800 text-zinc-200 border border-zinc-800'} transition">
+                  ${isPlaying ? `
+                    <span class="flex items-end gap-0.5 h-3">
+                      <span class="eq-bar w-0.5 h-3 bg-cyan-400 rounded-full"></span>
+                      <span class="eq-bar w-0.5 h-3 bg-cyan-400 rounded-full"></span>
+                      <span class="eq-bar w-0.5 h-3 bg-cyan-400 rounded-full"></span>
+                    </span>
+                    <span>Stop</span>
+                  ` : `
+                    <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                    <span>${hasPreview ? 'Play' : 'Test'}</span>
+                  `}
+                </button>
+                <button data-use-voice="${escapeHtml(v.voice_id)}" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-violet-600 hover:bg-violet-500 text-white transition">
+                  <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                  <span>Use Voice</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function synthesizeAudioBlob(voiceId, text, modelId) {
+        const key = activeKey();
+        if (state.provider === 'fish') {
+          const res = await fetch('https://api.fish.audio/v1/tts', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${key}`,
+              'Content-Type': 'application/json',
+              'model': modelId || 's3-pro-free',
+            },
+            body: JSON.stringify({
+              text,
+              reference_id: voiceId,
+              format: 'mp3',
+              temperature: parseFloat($('sliderStyle').value) || 0.7,
+              top_p: parseFloat($('sliderSimilarity').value) || 0.75,
+              normalize: $('speakerBoostToggle').checked,
+              prosody: { speed: parseFloat($('sliderSpeed').value) || 1.0 },
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err?.message || `Fish Audio TTS failed (${res.status})`);
+          }
+          return await res.blob();
+        }
+
+        if (state.provider === 'elevenlabs') {
+          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
+            method: 'POST',
+            headers: {
+              'xi-api-key': key,
+              'Content-Type': 'application/json',
+              'Accept': 'audio/mpeg',
+            },
+            body: JSON.stringify({
+              text,
+              model_id: modelId || 'eleven_v3',
+              voice_settings: {
+                stability: parseFloat($('sliderStability').value),
+                similarity_boost: parseFloat($('sliderSimilarity').value),
+                style: parseFloat($('sliderStyle').value),
+                use_speaker_boost: $('speakerBoostToggle').checked,
+                speed: parseFloat($('sliderSpeed').value),
+              },
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err?.detail?.message || `ElevenLabs TTS failed (${res.status})`);
+          }
+          return await res.blob();
+        }
+
+        if (state.provider === 'cartesia') {
+          const res = await fetch('https://api.cartesia.ai/tts/bytes', {
+            method: 'POST',
+            headers: {
+              'X-API-Key': key,
+              'Cartesia-Version': '2025-04-16',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model_id: modelId || 'sonic-3',
+              transcript: text,
+              voice: { mode: 'id', id: voiceId },
+              output_format: { container: 'mp3', bit_rate: 128000, sample_rate: 44100 },
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err?.error || `Cartesia TTS failed (${res.status})`);
+          }
+          return await res.blob();
+        }
+
+        throw new Error('Unsupported provider.');
+      }
+
+      async function playVoicePreview(voiceId) {
+        const audioEl = $('globalPreviewAudio');
+        if (state.playingVoiceId === voiceId) {
+          audioEl.pause();
+          audioEl.currentTime = 0;
+          state.playingVoiceId = null;
+          renderLibrary();
+          renderTtsVoiceList();
+          return;
+        }
+        const voice = state.voices.find((v) => v.voice_id === voiceId);
+        if (!voice) return;
+
+        let url = state.localPreviewUrls[voiceId] || voice.preview_url;
+        if (!url) {
+          if (!activeKey()) return;
+          showToast(`Generating quick preview for ${voice.name}...`, 'info');
+          try {
+            const defaultModel = PROVIDERS[state.provider].ttsModels[0]?.id;
+            const blob = await synthesizeAudioBlob(voiceId, `Hello, this is ${voice.name} speaking.`, defaultModel);
+            url = URL.createObjectURL(blob);
+            state.localPreviewUrls[voiceId] = url;
+          } catch (err) {
+            showToast(err.message || 'No preview available for this voice.', 'error');
+            return;
+          }
+        }
+
+        audioEl.src = url;
+        state.playingVoiceId = voiceId;
+        renderLibrary();
+        renderTtsVoiceList();
+        audioEl.play().catch(() => {
+          state.playingVoiceId = null;
+          renderLibrary();
+          renderTtsVoiceList();
+        });
+      }
+
+      async function confirmDeleteVoice() {
+        const voiceId = state.pendingDeleteVoiceId;
+        const key = activeKey();
+        if (!voiceId || !key) return;
+        $('confirmDeleteBtn').disabled = true;
+        try {
+          let res;
+          if (state.provider === 'fish') {
+            res = await fetch(`https://api.fish.audio/model/${encodeURIComponent(voiceId)}`, {
+              method: 'DELETE',
+              headers: { 'Authorization': `Bearer ${key}` },
+            });
+          } else if (state.provider === 'elevenlabs') {
+            res = await fetch(`https://api.elevenlabs.io/v1/voices/${encodeURIComponent(voiceId)}`, {
+              method: 'DELETE',
+              headers: { 'xi-api-key': key },
+            });
+          } else if (state.provider === 'cartesia') {
+            res = await fetch(`https://api.cartesia.ai/voices/${encodeURIComponent(voiceId)}`, {
+              method: 'DELETE',
+              headers: { 'X-API-Key': key, 'Cartesia-Version': '2025-04-16' },
+            });
+          }
+          if (!res || !res.ok) throw new Error(`Delete failed (${res?.status || 'error'})`);
+          await deleteLocalPreview(voiceId);
+          await fetchVoices(true);
+          showToast('Voice deleted.', 'success');
+        } catch (err) {
+          showToast(err.message || 'Failed to delete voice.', 'error');
+        } finally {
+          $('confirmDeleteBtn').disabled = false;
+          state.pendingDeleteVoiceId = null;
+          $('deleteModal').classList.add('hidden');
+        }
+      }
+
+      // ===================== TEXT TO SPEECH =====================
+      function renderTtsVoiceList() {
+        const list = $('ttsVoiceList');
+        const selected = state.voices.find((v) => v.voice_id === state.selectedVoiceId);
+        $('ttsSelectedVoiceName').textContent = selected ? selected.name : 'None';
+
+        if (!activeKey() || state.voices.length === 0) {
+          list.innerHTML = `<div class="p-4 text-center text-xs text-zinc-500">Connect your ${escapeHtml(PROVIDERS[state.provider].name)} API key to select voices.</div>`;
+          return;
+        }
+
+        const q = ($('ttsVoiceSearch').value || '').trim().toLowerCase();
+        const items = state.voices.filter((v) => !q || v.name.toLowerCase().includes(q) || JSON.stringify(v.labels || {}).toLowerCase().includes(q));
+
+        list.innerHTML = items.map((v) => {
+          const active = v.voice_id === state.selectedVoiceId;
+          const isPlaying = state.playingVoiceId === v.voice_id;
+          const lang = v.labels?.language || v.labels?.accent || v.category || '';
+          return `
+            <div data-select-tts-voice="${escapeHtml(v.voice_id)}" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border cursor-pointer transition ${active ? 'bg-violet-500/15 border-violet-500/50 text-white' : 'bg-surface-950 border-zinc-800/80 hover:border-zinc-700 text-zinc-300'}">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">${escapeHtml(v.name)}</div>
+                <div class="text-[11px] text-zinc-500 truncate">${escapeHtml(lang)}</div>
+              </div>
+              <button data-play-voice="${escapeHtml(v.voice_id)}" type="button" class="p-1.5 rounded-lg ${isPlaying ? 'bg-cyan-500/20 text-cyan-300' : 'bg-surface-800 text-zinc-400 hover:text-white'} shrink-0" title="Preview">
+                <i data-lucide="${isPlaying ? 'square' : 'play'}" class="w-3 h-3 fill-current"></i>
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function handleGenerateSpeech() {
+        if (!activeKey()) {
+          showToast(`Connect your ${PROVIDERS[state.provider].name} API key first.`, 'warn');
+          openApiModal(state.provider);
+          return;
+        }
+        if (!state.selectedVoiceId) {
+          showToast('Please select a voice from the library.', 'warn');
+          return;
+        }
+        const text = $('ttsTextInput').value.trim();
+        if (!text) {
+          showToast('Please enter some text to synthesize.', 'warn');
+          $('ttsTextInput').focus();
+          return;
+        }
+
+        $('ttsGenerateBtn').disabled = true;
+        $('ttsGenerateBtnText').textContent = 'Generating...';
+
+        try {
+          const modelId = $('ttsModelSelect').value;
+          const blob = await synthesizeAudioBlob(state.selectedVoiceId, text, modelId);
+          const url = URL.createObjectURL(blob);
+          const voiceName = state.voices.find((v) => v.voice_id === state.selectedVoiceId)?.name || 'Voice';
+
+          $('ttsAudioPlayer').src = url;
+          $('ttsDownloadLink').href = url;
+          $('ttsDownloadLink').download = `${voiceName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${Date.now().toString().slice(-4)}.mp3`;
+          $('ttsOutputMeta').textContent = `• ${voiceName} (${modelId})`;
+          $('ttsOutputBox').classList.remove('hidden');
+          $('ttsAudioPlayer').play().catch(() => {});
+
+          state.ttsHistory.unshift({
+            id: Date.now(),
+            voiceName,
+            text: text.slice(0, 90) + (text.length > 90 ? '...' : ''),
+            url,
+          });
+          renderTtsHistory();
+          showToast('Speech generated!', 'success');
+        } catch (err) {
+          showToast(err.message || 'Text-to-Speech failed.', 'error');
+        } finally {
+          $('ttsGenerateBtn').disabled = false;
+          $('ttsGenerateBtnText').textContent = 'Generate Speech';
+        }
+      }
+
+      function renderTtsHistory() {
+        if (state.ttsHistory.length === 0) {
+          $('ttsHistoryBox').classList.add('hidden');
+          return;
+        }
+        $('ttsHistoryBox').classList.remove('hidden');
+        $('ttsHistoryList').innerHTML = state.ttsHistory.slice(0, 8).map((item) => `
+          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-surface-950 border border-zinc-800/80">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-zinc-200 truncate">${escapeHtml(item.voiceName)}</div>
+              <div class="text-[11px] text-zinc-500 truncate">${escapeHtml(item.text)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <audio src="${item.url}" controls class="h-7 w-36"></audio>
+              <a href="${item.url}" download="speech_${item.id}.mp3" class="p-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-zinc-300" title="Download">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ===================== VOICE TO TEXT (MULTI-PROVIDER FREE STT) =====================
+      async function toggleSttRecording() {
+        if (state.sttRecorder && state.sttRecorder.state === 'recording') {
+          state.sttRecorder.stop();
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Microphone recording requires HTTPS and browser permission.', 'error');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.sttStream = stream;
+          state.sttChunks = [];
+          state.sttSeconds = 0;
+
+          const rec = new MediaRecorder(stream);
+          state.sttRecorder = rec;
+          rec.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) state.sttChunks.push(e.data);
+          };
+          rec.onstop = () => {
+            clearInterval(state.sttInterval);
+            if (state.sttStream) state.sttStream.getTracks().forEach((t) => t.stop());
+            state.sttBlob = new Blob(state.sttChunks, { type: rec.mimeType || 'audio/webm' });
+            state.sttFileName = `mic_recording_${Date.now().toString().slice(-4)}.webm`;
+            $('sttFileNameLabel').textContent = `Ready: ${state.sttFileName}`;
+            $('sttRecDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+            $('sttRecordLabel').textContent = 'Record Mic';
+            showToast('Recording ready for transcription.', 'info');
+          };
+          rec.start();
+          $('sttRecDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse';
+          $('sttRecordLabel').textContent = 'Stop';
+          $('sttRecTimer').textContent = '00:00';
+          clearInterval(state.sttInterval);
+          state.sttInterval = setInterval(() => {
+            state.sttSeconds += 1;
+            $('sttRecTimer').textContent = formatClock(state.sttSeconds);
+          }, 1000);
+        } catch (_) {
+          showToast('Microphone permission denied.', 'error');
+        }
+      }
+
+      async function handleTranscribe() {
+        const sttProv = $('sttProviderSelect').value;
+        const key = state.keys[sttProv];
+        if (!key) {
+          showToast(`Connect your ${PROVIDERS[sttProv].name} API key first.`, 'warn');
+          openApiModal(sttProv);
+          return;
+        }
+        if (!state.sttBlob) {
+          showToast('Please upload an audio/video file or record audio first.', 'warn');
+          return;
+        }
+
+        $('sttTranscribeBtn').disabled = true;
+        $('sttTranscribeBtnText').textContent = 'Transcribing...';
+
+        try {
+          const modelId = $('sttModelSelect').value;
+          const lang = $('sttLangSelect').value;
+          let textOut = '';
+          let detected = '';
+
+          if (sttProv === 'groq') {
+            const fd = new FormData();
+            fd.append('file', state.sttBlob, state.sttFileName || 'audio.webm');
+            fd.append('model', modelId || 'whisper-large-v3-turbo');
+            if (lang) fd.append('language', lang);
+            const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+              method: 'POST',
+              headers: { 'Authorization': `Bearer ${key}` },
+              body: fd,
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err?.error?.message || `Groq STT failed (${res.status})`);
+            }
+            const data = await res.json();
+            textOut = data.text || '';
+            detected = lang || 'auto';
+          } else if (sttProv === 'elevenlabs') {
+            const fd = new FormData();
+            fd.append('file', state.sttBlob, state.sttFileName || 'audio.webm');
+            fd.append('model_id', modelId || 'scribe_v2');
+            if (lang) fd.append('language_code', lang === 'bn' ? 'ben' : lang);
+            if ($('sttDiarizeToggle').checked) fd.append('diarize', 'true');
+            const res = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
+              method: 'POST',
+              headers: { 'xi-api-key': key },
+              body: fd,
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err?.detail?.message || `ElevenLabs STT failed (${res.status})`);
+            }
+            const data = await res.json();
+            textOut = data.text || '';
+            detected = data.language_code || '';
+          } else if (sttProv === 'cartesia') {
+            const fd = new FormData();
+            fd.append('file', state.sttBlob, state.sttFileName || 'audio.webm');
+            fd.append('model', modelId || 'ink-whisper');
+            if (lang) fd.append('language', lang);
+            const res = await fetch('https://api.cartesia.ai/stt', {
+              method: 'POST',
+              headers: { 'X-API-Key': key, 'Cartesia-Version': '2025-04-16' },
+              body: fd,
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err?.error || `Cartesia STT failed (${res.status})`);
+            }
+            const data = await res.json();
+            textOut = data.text || '';
+            detected = data.language || '';
+          } else if (sttProv === 'fish') {
+            const fd = new FormData();
+            fd.append('audio', state.sttBlob, state.sttFileName || 'audio.webm');
+            if ($('sttDiarizeToggle').checked) fd.append('diarize', 'true');
+            const res = await fetch('https://api.fish.audio/v1/asr', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${key}`,
+                'model': modelId || 'transcribe-2-pro',
+              },
+              body: fd,
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              throw new Error(err?.message || `Fish Audio STT failed (${res.status})`);
+            }
+            const data = await res.json();
+            textOut = data.text || '';
+          }
+
+          $('sttOutputText').value = textOut;
+          if (detected) {
+            $('sttDetectedLang').textContent = `Detected: ${detected.toUpperCase()}`;
+            $('sttDetectedLang').classList.remove('hidden');
+          }
+          showToast('Transcription completed!', 'success');
+        } catch (err) {
+          showToast(err.message || 'Speech-to-Text failed.', 'error');
+        } finally {
+          $('sttTranscribeBtn').disabled = false;
+          $('sttTranscribeBtnText').textContent = 'Transcribe Audio';
+        }
+      }
+
+      // ===================== GMAIL / GOOGLE AUTHENTICATION =====================
+      function getEffectiveFirebaseConfig() {
+        if (DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.authDomain && DEFAULT_FIREBASE_CONFIG.projectId) {
+          return DEFAULT_FIREBASE_CONFIG;
+        }
+        try {
+          const raw = localStorage.getItem(AUTH_STORAGE.fbConfig);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.apiKey && parsed.authDomain && parsed.projectId) return parsed;
+        } catch (_) {}
+        return null;
+      }
+
+      function initFirebaseIfConfigured() {
+        const cfg = getEffectiveFirebaseConfig();
+        if (!cfg || !window.firebase) {
+          state.firebaseAuth = null;
+          $('authModeDot').className = 'w-2 h-2 rounded-full bg-amber-400';
+          $('authModeText').textContent = 'Local Gmail Mode (Setup Firebase for Google Popup)';
+          return false;
+        }
+        try {
+          const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(cfg);
+          state.firebaseAuth = firebase.auth(app);
+          $('authModeDot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+          $('authModeText').textContent = 'Live Google OAuth Active';
+          state.firebaseAuth.onAuthStateChanged((user) => {
+            if (user) {
+              setSignedInUser({
+                uid: user.uid,
+                name: user.displayName || (user.email ? user.email.split('@')[0] : 'User'),
+                email: user.email || '',
+                photoURL: user.photoURL || '',
+                provider: 'google',
+              });
+            }
+          });
+          return true;
+        } catch (err) {
+          state.firebaseAuth = null;
+          showAuthFeedback(err.message || 'Invalid Firebase config.', false);
+          return false;
+        }
+      }
+
+      function showAuthFeedback(msg, ok) {
+        const box = $('authFeedback');
+        box.textContent = msg;
+        box.className = ok
+          ? 'text-xs px-3 py-2 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+          : 'text-xs px-3 py-2 rounded-xl border bg-rose-500/10 border-rose-500/30 text-rose-300';
+        box.classList.remove('hidden');
+      }
+
+      function setAuthTab(mode) {
+        state.authMode = mode;
+        const isSignup = mode === 'signup';
+        $('authTabLogin').className = !isSignup
+          ? 'py-2 rounded-lg text-xs font-semibold bg-violet-600 text-white transition'
+          : 'py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+        $('authTabSignup').className = isSignup
+          ? 'py-2 rounded-lg text-xs font-semibold bg-violet-600 text-white transition'
+          : 'py-2 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+        $('authNameWrap').classList.toggle('hidden', !isSignup);
+        $('authSubmitBtn').textContent = isSignup ? 'Create Account' : 'Sign In';
+        $('authFeedback').classList.add('hidden');
+      }
+
+      function setSignedInUser(user) {
+        state.currentUser = user;
+        $('authScreen').classList.add('hidden');
+        $('sidebarUserCard').classList.remove('hidden');
+        $('userDisplayName').textContent = user.name || 'User';
+        $('userEmailLabel').textContent = user.email || '';
+        if (user.photoURL) {
+          $('userAvatarImg').src = user.photoURL;
+          $('userAvatarImg').classList.remove('hidden');
+          $('userAvatarInitials').classList.add('hidden');
+        } else {
+          $('userAvatarImg').classList.add('hidden');
+          $('userAvatarInitials').classList.remove('hidden');
+          $('userAvatarInitials').textContent = (user.name || user.email || 'U').slice(0, 1).toUpperCase();
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function handleSignOut() {
+        try {
+          if (state.firebaseAuth) await state.firebaseAuth.signOut();
+        } catch (_) {}
+        safeSetStorage(AUTH_STORAGE.localSession, '');
+        state.currentUser = null;
+        $('sidebarUserCard').classList.add('hidden');
+        $('authScreen').classList.remove('hidden');
+        $('authFeedback').classList.add('hidden');
+        showToast('Signed out successfully.', 'info');
+      }
+
+      async function handleGooglePopupSignIn() {
+        if (state.firebaseAuth && window.firebase) {
+          $('googleSignInBtn').disabled = true;
+          $('googleSignInBtnText').textContent = 'Connecting to Google...';
+          try {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            const result = await state.firebaseAuth.signInWithPopup(provider);
+            const u = result.user;
+            setSignedInUser({
+              uid: u.uid,
+              name: u.displayName || (u.email ? u.email.split('@')[0] : 'User'),
+              email: u.email || '',
+              photoURL: u.photoURL || '',
+              provider: 'google',
+            });
+            showToast(`Welcome, ${u.displayName || u.email}!`, 'success');
+          } catch (err) {
+            showAuthFeedback(err.message || 'Google Sign-In cancelled or blocked.', false);
+          } finally {
+            $('googleSignInBtn').disabled = false;
+            $('googleSignInBtnText').textContent = 'Continue with Google (Gmail)';
+          }
+        } else {
+          openFirebaseModal();
+          showAuthFeedback('Add your free Firebase config once to activate live Google popup login, or sign up with Gmail & password below.', false);
+        }
+      }
+
+      async function handleEmailAuthSubmit(e) {
+        e.preventDefault();
+        const email = $('authEmailInput').value.trim().toLowerCase();
+        const pass = $('authPassInput').value;
+        const name = $('authNameInput').value.trim();
+
+        if (!email || !email.includes('@')) {
+          showAuthFeedback('Please enter a valid Gmail address.', false);
+          return;
+        }
+        if (pass.length < 6) {
+          showAuthFeedback('Password must be at least 6 characters.', false);
+          return;
+        }
+
+        $('authSubmitBtn').disabled = true;
+        try {
+          if (state.firebaseAuth) {
+            if (state.authMode === 'signup') {
+              const cred = await state.firebaseAuth.createUserWithEmailAndPassword(email, pass);
+              if (name && cred.user) await cred.user.updateProfile({ displayName: name });
+              setSignedInUser({
+                uid: cred.user.uid,
+                name: name || email.split('@')[0],
+                email,
+                photoURL: '',
+                provider: 'firebase',
+              });
+              showToast('Account created & signed in!', 'success');
+            } else {
+              const cred = await state.firebaseAuth.signInWithEmailAndPassword(email, pass);
+              setSignedInUser({
+                uid: cred.user.uid,
+                name: cred.user.displayName || email.split('@')[0],
+                email,
+                photoURL: cred.user.photoURL || '',
+                provider: 'firebase',
+              });
+              showToast('Signed in successfully!', 'success');
+            }
+          } else {
+            // Built-in browser local account store (works immediately before Firebase setup)
+            let users = {};
+            try { users = JSON.parse(localStorage.getItem(AUTH_STORAGE.localUsers) || '{}'); } catch (_) {}
+            const passHash = btoa(unescape(encodeURIComponent(pass + '::' + email)));
+
+            if (state.authMode === 'signup') {
+              if (users[email]) {
+                showAuthFeedback('This Gmail is already registered. Switch to Sign In.', false);
+                return;
+              }
+              const displayName = name || email.split('@')[0];
+              users[email] = { name: displayName, email, hash: passHash };
+              safeSetStorage(AUTH_STORAGE.localUsers, JSON.stringify(users));
+              const session = { uid: 'local_' + Date.now(), name: displayName, email, photoURL: '', provider: 'local' };
+              safeSetStorage(AUTH_STORAGE.localSession, JSON.stringify(session));
+              setSignedInUser(session);
+              showToast(`Account created for ${email}!`, 'success');
+            } else {
+              const rec = users[email];
+              if (!rec || rec.hash !== passHash) {
+                showAuthFeedback('Invalid Gmail or password. Create an account first via Sign Up.', false);
+                return;
+              }
+              const session = { uid: 'local_' + email, name: rec.name, email, photoURL: '', provider: 'local' };
+              safeSetStorage(AUTH_STORAGE.localSession, JSON.stringify(session));
+              setSignedInUser(session);
+              showToast(`Welcome back, ${rec.name}!`, 'success');
+            }
+          }
+        } catch (err) {
+          showAuthFeedback(err.message || 'Authentication failed.', false);
+        } finally {
+          $('authSubmitBtn').disabled = false;
+        }
+      }
+
+      function openFirebaseModal() {
+        const cfg = getEffectiveFirebaseConfig() || {};
+        $('fbApiKey').value = cfg.apiKey || '';
+        $('fbAuthDomain').value = cfg.authDomain || '';
+        $('fbProjectId').value = cfg.projectId || '';
+        $('fbAppId').value = cfg.appId || '';
+        $('firebaseModal').classList.remove('hidden');
+      }
+
+      function saveFirebaseConfig() {
+        const cfg = {
+          apiKey: $('fbApiKey').value.trim(),
+          authDomain: $('fbAuthDomain').value.trim(),
+          projectId: $('fbProjectId').value.trim(),
+          appId: $('fbAppId').value.trim(),
+        };
+        if (!cfg.apiKey || !cfg.authDomain || !cfg.projectId) {
+          showToast('Please fill apiKey, authDomain, and projectId.', 'warn');
+          return;
+        }
+        safeSetStorage(AUTH_STORAGE.fbConfig, JSON.stringify(cfg));
+        $('firebaseModal').classList.add('hidden');
+        if (initFirebaseIfConfigured()) {
+          showToast('Live Google (Gmail) Login activated! Click Continue with Google.', 'success');
+        }
+      }
+
+      async function copyFirebaseSnippet() {
+        const snippet = `const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: '${$('fbApiKey').value.trim()}',
+  authDomain: '${$('fbAuthDomain').value.trim()}',
+  projectId: '${$('fbProjectId').value.trim()}',
+  appId: '${$('fbAppId').value.trim()}',
+};`;
+        try {
+          await navigator.clipboard.writeText(snippet);
+          showToast('Config snippet copied! Paste it into index.html on GitHub.', 'success');
+        } catch (_) {
+          showToast('Could not copy automatically.', 'warn');
+        }
+      }
+
+      // ===================== EVENT BINDING & INIT =====================
+      function bindEvents() {
+        // Auth listeners
+        $('authTabLogin').addEventListener('click', () => setAuthTab('login'));
+        $('authTabSignup').addEventListener('click', () => setAuthTab('signup'));
+        $('googleSignInBtn').addEventListener('click', handleGooglePopupSignIn);
+        $('authForm').addEventListener('submit', handleEmailAuthSubmit);
+        $('signOutBtn').addEventListener('click', handleSignOut);
+        $('openFirebaseSetupBtn').addEventListener('click', openFirebaseModal);
+        $('closeFirebaseModalBtn').addEventListener('click', () => $('firebaseModal').classList.add('hidden'));
+        $('saveFbConfigBtn').addEventListener('click', saveFirebaseConfig);
+        $('copyFbSnippetBtn').addEventListener('click', copyFirebaseSnippet);
+        $('clearFbConfigBtn').addEventListener('click', () => {
+          safeSetStorage(AUTH_STORAGE.fbConfig, '');
+          $('fbApiKey').value = '';
+          $('fbAuthDomain').value = '';
+          $('fbProjectId').value = '';
+          $('fbAppId').value = '';
+          initFirebaseIfConfigured();
+          showToast('Firebase config cleared.', 'info');
+        });
+
+        $('providerQuickSelect').addEventListener('change', (e) => setActiveProvider(e.target.value));
+        $('switchToFishBtn').addEventListener('click', () => setActiveProvider('fish'));
+
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+        $('mobileMenuToggle').addEventListener('click', openMobileSidebar);
+        $('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+        $('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+        $('cloneGoLibraryBtn').addEventListener('click', () => switchTab('library'));
+        $('libraryNewCloneBtn').addEventListener('click', () => switchTab('clone'));
+
+        // API modal
+        $('openApiModalBtn').addEventListener('click', () => openApiModal(state.provider));
+        $('mobileApiBtn').addEventListener('click', () => openApiModal(state.provider));
+        $('libraryConnectApiBtn').addEventListener('click', () => openApiModal(state.provider));
+        $('closeApiModalBtn').addEventListener('click', closeApiModal);
+        document.querySelectorAll('.api-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => renderApiModalTab(btn.dataset.apiTab));
+        });
+        $('saveApiKeyBtn').addEventListener('click', verifyAndSaveApiKey);
+        $('clearApiKeyBtn').addEventListener('click', () => {
+          const prov = state.modalProvider;
+          state.keys[prov] = '';
+          safeSetStorage(STORAGE_KEYS[prov], '');
+          if (prov === state.provider) {
+            state.voices = [];
+            state.selectedVoiceId = '';
+            $('sidebarVoiceCount').textContent = '0';
+            applyProviderUI();
+            renderLibrary();
+            renderTtsVoiceList();
+          }
+          renderApiModalTab(prov);
+          showToast(`${PROVIDERS[prov].name} disconnected.`, 'info');
+        });
+        $('toggleApiVisibilityBtn').addEventListener('click', () => {
+          const inp = $('apiKeyInput');
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+        });
+
+        // Deploy modal
+        $('openDeployModalBtn').addEventListener('click', () => $('deployModal').classList.remove('hidden'));
+        $('closeDeployModalBtn').addEventListener('click', () => $('deployModal').classList.add('hidden'));
+        $('closeDeployModalOk').addEventListener('click', () => $('deployModal').classList.add('hidden'));
+
+        // Delete modal
+        $('cancelDeleteBtn').addEventListener('click', () => {
+          state.pendingDeleteVoiceId = null;
+          $('deleteModal').classList.add('hidden');
+        });
+        $('confirmDeleteBtn').addEventListener('click', confirmDeleteVoice);
+
+        // Clone source mode toggle
+        $('modeUploadBtn').addEventListener('click', () => {
+          $('uploadPanel').classList.remove('hidden');
+          $('recordPanel').classList.add('hidden');
+          $('modeUploadBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition flex items-center gap-1.5';
+          $('modeRecordBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition flex items-center gap-1.5';
+        });
+        $('modeRecordBtn').addEventListener('click', () => {
+          $('uploadPanel').classList.add('hidden');
+          $('recordPanel').classList.remove('hidden');
+          $('modeRecordBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition flex items-center gap-1.5';
+          $('modeUploadBtn').className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition flex items-center gap-1.5';
+        });
+
+        // File upload & drag-drop
+        $('cloneFileInput').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) decodeMediaFileToBuffer(file, file.name);
+        });
+        const dz = $('cloneDropzone');
+        dz.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dz.classList.add('border-violet-500', 'bg-violet-500/10');
+        });
+        dz.addEventListener('dragleave', () => {
+          dz.classList.remove('border-violet-500', 'bg-violet-500/10');
+        });
+        dz.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dz.classList.remove('border-violet-500', 'bg-violet-500/10');
+          const file = e.dataTransfer?.files?.[0];
+          if (file) decodeMediaFileToBuffer(file, file.name);
+        });
+
+        // Clone recorder & trimmer buttons
+        $('startRecBtn').addEventListener('click', startCloneRecording);
+        $('stopRecBtn').addEventListener('click', stopCloneRecording);
+        $('trimPreviewBtn').addEventListener('click', toggleTrimPreview);
+        $('autoFit60Btn').addEventListener('click', () => {
+          if (!state.audioBuffer) return;
+          state.trimEnd = Math.min(state.audioBuffer.duration, state.trimStart + MAX_CLIP_SEC);
+          updateTrimmerUI();
+        });
+        $('clearAudioBtn').addEventListener('click', () => {
+          stopTrimPreview();
+          state.audioBuffer = null;
+          $('cloneFileInput').value = '';
+          $('trimmerBox').classList.add('hidden');
+        });
+        $('createVoiceBtn').addEventListener('click', handleCreateVoice);
+        setupTrimmerDrag();
+
+        // Library controls
+        $('refreshLibraryBtn').addEventListener('click', () => fetchVoices(false));
+        $('librarySearchInput').addEventListener('input', (e) => {
+          state.librarySearch = e.target.value;
+          renderLibrary();
+        });
+        document.querySelectorAll('.lib-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.libraryFilter = btn.dataset.cat;
+            document.querySelectorAll('.lib-filter-btn').forEach((b) => {
+              b.className = b.dataset.cat === state.libraryFilter
+                ? 'lib-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-violet-600 text-white transition'
+                : 'lib-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+            });
+            renderLibrary();
+          });
+        });
+
+        $('libraryGrid').addEventListener('click', (e) => {
+          const playBtn = e.target.closest('[data-play-voice]');
+          if (playBtn) {
+            playVoicePreview(playBtn.dataset.playVoice);
+            return;
+          }
+          const useBtn = e.target.closest('[data-use-voice]');
+          if (useBtn) {
+            state.selectedVoiceId = useBtn.dataset.useVoice;
+            switchTab('tts');
+            showToast('Voice selected in Text-to-Speech.', 'info');
+            return;
+          }
+          const delBtn = e.target.closest('[data-delete-voice]');
+          if (delBtn) {
+            state.pendingDeleteVoiceId = delBtn.dataset.deleteVoice;
+            $('deleteModalMsg').textContent = `Permanently delete "${delBtn.dataset.deleteName}" from ${PROVIDERS[state.provider].name}?`;
+            $('deleteModal').classList.remove('hidden');
+          }
+        });
+
+        $('globalPreviewAudio').addEventListener('ended', () => {
+          state.playingVoiceId = null;
+          renderLibrary();
+          renderTtsVoiceList();
+        });
+
+        // TTS controls
+        $('ttsTextInput').addEventListener('input', (e) => {
+          $('ttsCharCount').textContent = `${e.target.value.length} chars`;
+        });
+        $('ttsClearBtn').addEventListener('click', () => {
+          $('ttsTextInput').value = '';
+          $('ttsCharCount').textContent = '0 chars';
+        });
+        $('ttsVoiceSearch').addEventListener('input', renderTtsVoiceList);
+        $('ttsRefreshVoicesBtn').addEventListener('click', () => fetchVoices(false));
+        $('ttsVoiceList').addEventListener('click', (e) => {
+          const playBtn = e.target.closest('[data-play-voice]');
+          if (playBtn) {
+            e.stopPropagation();
+            playVoicePreview(playBtn.dataset.playVoice);
+            return;
+          }
+          const row = e.target.closest('[data-select-tts-voice]');
+          if (row) {
+            state.selectedVoiceId = row.dataset.selectTtsVoice;
+            renderTtsVoiceList();
+          }
+        });
+        $('sliderStability').addEventListener('input', (e) => $('valStability').textContent = Number(e.target.value).toFixed(2));
+        $('sliderSimilarity').addEventListener('input', (e) => $('valSimilarity').textContent = Number(e.target.value).toFixed(2));
+        $('sliderStyle').addEventListener('input', (e) => $('valStyle').textContent = Number(e.target.value).toFixed(2));
+        $('sliderSpeed').addEventListener('input', (e) => $('valSpeed').textContent = `${Number(e.target.value).toFixed(2)}x`);
+        $('ttsGenerateBtn').addEventListener('click', handleGenerateSpeech);
+
+        // STT controls
+        $('sttProviderSelect').addEventListener('change', populateSttModels);
+        $('sttFileInput').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            state.sttBlob = file;
+            state.sttFileName = file.name;
+            $('sttFileNameLabel').textContent = `Selected: ${file.name}`;
+          }
+        });
+        $('sttRecordToggleBtn').addEventListener('click', toggleSttRecording);
+        $('sttTranscribeBtn').addEventListener('click', handleTranscribe);
+        $('sttCopyBtn').addEventListener('click', async () => {
+          const txt = $('sttOutputText').value;
+          if (!txt) return;
+          try {
+            await navigator.clipboard.writeText(txt);
+          } catch (_) {
+            $('sttOutputText').select();
+            document.execCommand('copy');
+          }
+          showToast('Transcript copied to clipboard.', 'success');
+        });
+        $('sttSendToTtsBtn').addEventListener('click', () => {
+          const txt = $('sttOutputText').value.trim();
+          if (!txt) {
+            showToast('No transcript text to send.', 'warn');
+            return;
+          }
+          $('ttsTextInput').value = txt;
+          $('ttsCharCount').textContent = `${txt.length} chars`;
+          switchTab('tts');
+          showToast('Transcript loaded into Text-to-Speech.', 'info');
+        });
+
+        window.addEventListener('resize', () => {
+          if (state.audioBuffer && state.activeTab === 'clone') drawWaveform();
+        });
+      }
+
+      async function init() {
+        if (window.lucide) lucide.createIcons();
+        bindEvents();
+        await loadAllLocalPreviews();
+
+        state.keys.fish = safeGetStorage(STORAGE_KEYS.fish);
+        state.keys.elevenlabs = safeGetStorage(STORAGE_KEYS.elevenlabs);
+        state.keys.cartesia = safeGetStorage(STORAGE_KEYS.cartesia);
+        state.keys.groq = safeGetStorage(STORAGE_KEYS.groq);
+
+        const savedProv = safeGetStorage(STORAGE_KEYS.provider);
+        state.provider = PROVIDERS[savedProv] && savedProv !== 'groq' ? savedProv : 'fish';
+
+        applyProviderUI();
+        populateSttModels();
+
+        if (activeKey()) {
+          await fetchVoices(true);
+        } else {
+          renderLibrary();
+          renderTtsVoiceList();
+        }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
