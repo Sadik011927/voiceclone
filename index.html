@@ -574,9 +574,9 @@
               <div class="flex flex-wrap items-center gap-2">
                 <select id="ttsModelSelect" class="px-3 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-violet-500 focus:outline-none text-xs font-medium text-zinc-200"></select>
                 <select id="ttsBitrateSelect" title="MP3 Output Quality &amp; Size" class="px-2.5 py-2 rounded-xl bg-surface-950 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-xs font-medium text-cyan-300">
-                  <option value="64" selected>MP3 64 kbps (Low MB · Clear)</option>
+                  <option value="128" selected>MP3 128 kbps (Studio · Default)</option>
                   <option value="96">MP3 96 kbps (Balanced HD)</option>
-                  <option value="128">MP3 128 kbps (Studio)</option>
+                  <option value="64">MP3 64 kbps (Low MB · Clear)</option>
                 </select>
               </div>
               <button id="ttsGenerateBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-violet-600 to-cyan-500 hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed text-white shadow-lg shadow-violet-600/20 transition">
@@ -2111,7 +2111,7 @@
               text,
               reference_id: voiceId,
               format: 'mp3',
-              mp3_bitrate: (parseInt($('ttsBitrateSelect')?.value, 10) || 64) >= 128 ? 128 : 64,
+              mp3_bitrate: (parseInt($('ttsBitrateSelect')?.value, 10) || 128) >= 128 ? 128 : 64,
               temperature: parseFloat($('sliderStyle').value) || 0.7,
               top_p: parseFloat($('sliderSimilarity').value) || 0.75,
               normalize: $('speakerBoostToggle').checked,
@@ -2126,7 +2126,7 @@
         }
 
         if (state.provider === 'elevenlabs') {
-          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${(parseInt($('ttsBitrateSelect')?.value, 10) || 64) <= 64 ? 'mp3_44100_64' : 'mp3_44100_128'}`, {
+          const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${(parseInt($('ttsBitrateSelect')?.value, 10) || 128) <= 64 ? 'mp3_44100_64' : 'mp3_44100_128'}`, {
             method: 'POST',
             headers: {
               'xi-api-key': key,
@@ -2481,7 +2481,7 @@
         return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
       }
 
-      async function stitchAudioBlobsToMp3(blobs, bitrateKbps = 64) {
+      async function stitchAudioBlobsToMp3(blobs, bitrateKbps = 128) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
         try {
@@ -2649,7 +2649,7 @@
           $('ttsEtaLabel').textContent = `Remaining: ~${formatDurationHuman(etaSec)}`;
         }, 250);
 
-        const bitrateKbps = parseInt($('ttsBitrateSelect')?.value, 10) || 64;
+        const bitrateKbps = parseInt($('ttsBitrateSelect')?.value, 10) || 128;
         const chunkBlobs = new Array(totalChunks);
         const CONCURRENCY = Math.min(3, totalChunks);
         try {
