@@ -1266,16 +1266,6 @@
         state.selectedVoiceId = '';
         $('sidebarVoiceCount').textContent = '0';
         applyProviderUI();
-        initFirebaseIfConfigured();
-        if (!state.firebaseAuth) {
-          try {
-            const rawSess = localStorage.getItem(AUTH_STORAGE.localSession);
-            if (rawSess) {
-              const sess = JSON.parse(rawSess);
-              if (sess && sess.email) setSignedInUser(sess);
-            }
-          } catch (_) {}
-        }
 
         if (activeKey()) {
           await fetchVoices(true);
@@ -2957,23 +2947,31 @@
           const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(cfg);
           state.firebaseAuth = firebase.auth(app);
           try {
+            if (firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
+              state.firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+            }
+          } catch (_) {}
+          try {
             state.firebaseDb = firebase.firestore ? firebase.firestore(app) : null;
           } catch (_) {
             state.firebaseDb = null;
           }
           $('authModeDot').className = 'w-2 h-2 rounded-full bg-emerald-400';
           $('authModeText').textContent = 'Live Google OAuth Active';
-          state.firebaseAuth.onAuthStateChanged((user) => {
-            if (user) {
-              setSignedInUser({
-                uid: user.uid,
-                name: user.displayName || (user.email ? user.email.split('@')[0] : 'User'),
-                email: user.email || '',
-                photoURL: user.photoURL || '',
-                provider: 'google',
-              });
-            }
-          });
+          if (!state.firebaseAuthListenerAttached) {
+            state.firebaseAuthListenerAttached = true;
+            state.firebaseAuth.onAuthStateChanged((user) => {
+              if (user) {
+                setSignedInUser({
+                  uid: user.uid,
+                  name: user.displayName || (user.email ? user.email.split('@')[0] : 'User'),
+                  email: user.email || '',
+                  photoURL: user.photoURL || '',
+                  provider: 'google',
+                });
+              }
+            });
+          }
           return true;
         } catch (err) {
           state.firebaseAuth = null;
@@ -3007,6 +3005,11 @@
 
       function setSignedInUser(user) {
         state.currentUser = user;
+        try {
+          if (user && user.email) {
+            safeSetStorage(AUTH_STORAGE.localSession, JSON.stringify(user));
+          }
+        } catch (_) {}
         $('authScreen').classList.add('hidden');
         $('sidebarUserCard').classList.remove('hidden');
         $('userDisplayName').textContent = user.name || 'User';
@@ -3432,6 +3435,17 @@
       async function init() {
         if (window.lucide) lucide.createIcons();
         bindEvents();
+
+        // Restore persisted login immediately on refresh (stays signed in until explicit Sign Out)
+        try {
+          const rawSess = safeGetStorage(AUTH_STORAGE.localSession);
+          if (rawSess) {
+            const sess = JSON.parse(rawSess);
+            if (sess && sess.email) setSignedInUser(sess);
+          }
+        } catch (_) {}
+        initFirebaseIfConfigured();
+
         await loadAllLocalPreviews();
 
         state.keys.fish = safeGetStorage(STORAGE_KEYS.fish);
