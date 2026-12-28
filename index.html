@@ -1102,6 +1102,7 @@
         // Long-form TTS progress state
         ttsCancelRequested: false,
         ttsTimerInterval: null,
+        ttsAbortController: null,
       };
 
       const $ = (id) => document.getElementById(id);
@@ -1246,6 +1247,7 @@
           ? `${state.voices.length} voices ready`
           : 'Click to paste free API key';
         $('mobileApiLabel').textContent = connected ? cfg.name : 'Free APIs';
+        if ($('ttsTextInput')) updateTtsEstimateUI();
       }
 
       function populateSttModels() {
@@ -2100,11 +2102,12 @@
         if (window.lucide) lucide.createIcons();
       }
 
-      async function synthesizeAudioBlob(voiceId, text, modelId) {
+      async function synthesizeAudioBlob(voiceId, text, modelId, signal) {
         const key = activeKey();
         if (state.provider === 'fish') {
           const res = await fetch('https://api.fish.audio/v1/tts', {
             method: 'POST',
+            signal,
             headers: {
               'Authorization': `Bearer ${key}`,
               'Content-Type': 'application/json',
@@ -2122,7 +2125,9 @@
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err?.message || `Fish Audio TTS failed (${res.status})`);
+            const e = new Error(err?.message || `Fish Audio TTS failed (${res.status})`);
+            e.status = res.status;
+            throw e;
           }
           return await res.blob();
         }
@@ -2130,6 +2135,7 @@
         if (state.provider === 'elevenlabs') {
           const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
             method: 'POST',
+            signal,
             headers: {
               'xi-api-key': key,
               'Content-Type': 'application/json',
@@ -2149,7 +2155,9 @@
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err?.detail?.message || `ElevenLabs TTS failed (${res.status})`);
+            const e = new Error(err?.detail?.message || `ElevenLabs TTS failed (${res.status})`);
+            e.status = res.status;
+            throw e;
           }
           return await res.blob();
         }
@@ -2157,6 +2165,7 @@
         if (state.provider === 'cartesia') {
           const res = await fetch('https://api.cartesia.ai/tts/bytes', {
             method: 'POST',
+            signal,
             headers: {
               'X-API-Key': key,
               'Cartesia-Version': '2025-04-16',
@@ -2171,7 +2180,9 @@
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err?.error || `Cartesia TTS failed (${res.status})`);
+            const e = new Error(err?.error || `Cartesia TTS failed (${res.status})`);
+            e.status = res.status;
+            throw e;
           }
           return await res.blob();
         }
@@ -2425,11 +2436,19 @@
         return s > 0 ? `${m}m ${s}s` : `${m}m`;
       }
 
-      function splitTextIntoChunks(text, maxChars = 680) {
-        const clean = (text || '').trim().replace(/\r\n/g, '\n');
-        if (clean.length <= maxChars) return [clean];
+      function getProviderChunkConfig() {
+        if (state.provider === 'elevenlabs') return { maxChars: 2000, concurrency: 3 };
+        if (state.provider === 'cartesia') return { maxChars: 1200, concurrency: 2 };
+        // Fish Audio handles 1500+ chars per call cleanly; 2 parallel workers avoids 429 while cutting wait time sharply
+        return { maxChars: 1500, concurrency: 2 };
+      }
 
-        // Split by paragraphs first, then natural sentence endings (Bengali danda ।, ., !, ?)
+      function splitTextIntoChunks(text, maxChars) {
+        const limit = maxChars || getProviderChunkConfig().maxChars;
+        const clean = (text || '').trim().replace(/\r\n/g, '\n');
+        if (clean.length <= limit) return [clean];
+
+        // Pack multiple paragraphs together up to `limit` chars (preserving paragraph breaks)
         const paragraphs = clean.split(/\n+/).map((p) => p.trim()).filter(Boolean);
         const chunks = [];
         let current = '';
@@ -2440,26 +2459,38 @@
         };
 
         for (const para of paragraphs) {
+          // If the entire paragraph fits into the current chunk, append it directly
+          if (para.length <= limit) {
+            const sep = current ? '\n\n' : '';
+            if (current.length + sep.length + para.length <= limit) {
+              current += sep + para;
+              continue;
+            }
+            pushCurrent();
+            current = para;
+            continue;
+          }
+
+          // Paragraph itself exceeds `limit`: split by natural sentence endings (Bengali danda ।, ., !, ?)
           const sentences = para.match(/[^।.!?\n]+[।.!?]*|\s+/g) || [para];
           for (const rawSent of sentences) {
             const sent = rawSent.trim();
             if (!sent) continue;
-            if (sent.length > maxChars) {
-              // Very long sentence without punctuation: split cleanly by spaces
+            if (sent.length > limit) {
               const words = sent.split(/\s+/);
               for (const w of words) {
-                if ((current + ' ' + w).trim().length > maxChars) pushCurrent();
+                if ((current + ' ' + w).trim().length > limit) pushCurrent();
                 current = (current ? current + ' ' : '') + w;
               }
-            } else if ((current + ' ' + sent).trim().length > maxChars) {
+            } else if ((current + ' ' + sent).trim().length > limit) {
               pushCurrent();
               current = sent;
             } else {
               current = (current ? current + ' ' : '') + sent;
             }
           }
-          pushCurrent();
         }
+        pushCurrent();
         return chunks.length ? chunks : [clean];
       }
 
@@ -2467,7 +2498,7 @@
         const txt = $('ttsTextInput').value || '';
         $('ttsCharCount').textContent = `${txt.length} chars`;
         const estSec = estimateSpeechSeconds(txt);
-        const parts = txt.trim() ? splitTextIntoChunks(txt).length : 0;
+        const parts = txt.trim() ? splitTextIntoChunks(txt, getProviderChunkConfig().maxChars).length : 0;
         if (estSec === 0) {
           $('ttsEstDur').textContent = '~0s audio';
         } else {
@@ -2542,16 +2573,21 @@
         }
       }
 
-      async function synthesizeWithRetry(voiceId, chunkText, modelId, maxRetries = 2) {
+      async function synthesizeWithRetry(voiceId, chunkText, modelId, signal, maxRetries = 3) {
         let lastErr = null;
         for (let attempt = 0; attempt <= maxRetries; attempt++) {
-          if (state.ttsCancelRequested) throw new Error('CANCELLED');
+          if (state.ttsCancelRequested || signal?.aborted) throw new Error('CANCELLED');
           try {
-            return await synthesizeAudioBlob(voiceId, chunkText, modelId);
+            return await synthesizeAudioBlob(voiceId, chunkText, modelId, signal);
           } catch (err) {
+            if (state.ttsCancelRequested || err?.name === 'AbortError' || err?.message === 'CANCELLED') {
+              throw new Error('CANCELLED');
+            }
             lastErr = err;
             if (attempt < maxRetries) {
-              await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+              const isRateLimit = err?.status === 429 || String(err?.message || '').includes('429');
+              const waitMs = isRateLimit ? 2500 * (attempt + 1) : 1200 * (attempt + 1);
+              await new Promise((r) => setTimeout(r, waitMs));
             }
           }
         }
@@ -2577,42 +2613,49 @@
 
         const modelId = $('ttsModelSelect').value;
         const voiceName = state.voices.find((v) => v.voice_id === state.selectedVoiceId)?.name || 'Voice';
-        const chunks = splitTextIntoChunks(text, 680);
+        const { maxChars, concurrency } = getProviderChunkConfig();
+        const chunks = splitTextIntoChunks(text, maxChars);
         const totalChunks = chunks.length;
         const totalChars = text.length;
         const estAudioSec = estimateSpeechSeconds(text);
+        const activeWorkers = Math.min(concurrency, totalChunks);
 
         state.ttsCancelRequested = false;
+        if (state.ttsAbortController) {
+          try { state.ttsAbortController.abort(); } catch (_) {}
+        }
+        state.ttsAbortController = new AbortController();
+        const { signal } = state.ttsAbortController;
+
         $('ttsGenerateBtn').disabled = true;
         $('ttsGenerateBtnText').textContent = totalChunks > 1 ? `Generating ${totalChunks} parts...` : 'Generating...';
         $('ttsProgressBox').classList.remove('hidden');
         $('ttsProgressBar').style.width = '2%';
         $('ttsProgressPercent').textContent = '2%';
         $('ttsProgressStatus').textContent = totalChunks > 1
-          ? `Generating long audio (${formatDurationHuman(estAudioSec)} est.)...`
+          ? `Generating ${totalChunks} parts (${activeWorkers}x fast parallel)...`
           : `Generating speech (${formatDurationHuman(estAudioSec)} est.)...`;
-        $('ttsProgressDetail').textContent = `Part 1 / ${totalChunks} • Est. ${formatDurationHuman(estAudioSec)}`;
+        $('ttsProgressDetail').textContent = `Done 0 / ${totalChunks} parts • Est. ${formatDurationHuman(estAudioSec)}`;
         $('ttsElapsedLabel').textContent = 'Elapsed: 00:00';
         $('ttsEtaLabel').textContent = 'Remaining: calculating...';
 
         const startTs = Date.now();
         let completedChars = 0;
         let completedChunks = 0;
-        let chunkStartTs = Date.now();
-        // Initial baseline estimate (~0.014 sec generation time per char) updated live after each chunk
-        let secPerChar = 0.014;
+        let waveStartTs = Date.now();
+        // Baseline wall-clock seconds per char; recalibrated automatically as parts finish
+        let secPerChar = 0.012;
 
         clearInterval(state.ttsTimerInterval);
         state.ttsTimerInterval = setInterval(() => {
           const elapsedSec = (Date.now() - startTs) / 1000;
           $('ttsElapsedLabel').textContent = `Elapsed: ${formatClock(elapsedSec)}`;
 
-          // Smooth intra-chunk progress estimation
-          const currentChunkLen = chunks[Math.min(completedChunks, totalChunks - 1)]?.length || 1;
-          const chunkElapsed = (Date.now() - chunkStartTs) / 1000;
-          const expectedChunkDur = Math.max(2.5, currentChunkLen * secPerChar);
-          const intraFrac = Math.min(0.92, chunkElapsed / expectedChunkDur);
-          const effectiveChars = completedChars + intraFrac * currentChunkLen;
+          const inFlightChars = Math.min(totalChars - completedChars, maxChars * activeWorkers);
+          const waveElapsed = (Date.now() - waveStartTs) / 1000;
+          const expectedWaveDur = Math.max(3, inFlightChars * secPerChar);
+          const intraFrac = Math.min(0.92, waveElapsed / expectedWaveDur);
+          const effectiveChars = Math.min(totalChars, completedChars + intraFrac * inFlightChars);
           const rawPct = Math.min(97, Math.max(2, Math.round((effectiveChars / Math.max(1, totalChars)) * 100)));
 
           $('ttsProgressBar').style.width = `${rawPct}%`;
@@ -2623,30 +2666,36 @@
           $('ttsEtaLabel').textContent = `Remaining: ~${formatDurationHuman(etaSec)}`;
         }, 250);
 
-        const chunkBlobs = [];
+        const chunkBlobs = new Array(totalChunks);
         try {
-          for (let i = 0; i < totalChunks; i++) {
-            if (state.ttsCancelRequested) throw new Error('CANCELLED');
-            chunkStartTs = Date.now();
-            $('ttsProgressStatus').textContent = totalChunks > 1
-              ? `Generating part ${i + 1} of ${totalChunks}...`
-              : 'Synthesizing voice...';
-            $('ttsProgressDetail').textContent = `Part ${i + 1} / ${totalChunks} • Est. ${formatDurationHuman(estAudioSec)}`;
+          let nextIdx = 0;
+          const runWorker = async () => {
+            while (true) {
+              if (state.ttsCancelRequested || signal.aborted) throw new Error('CANCELLED');
+              const i = nextIdx++;
+              if (i >= totalChunks) break;
 
-            const blob = await synthesizeWithRetry(state.selectedVoiceId, chunks[i], modelId, 2);
-            chunkBlobs.push(blob);
-            completedChunks = i + 1;
-            completedChars += chunks[i].length;
+              const blob = await synthesizeWithRetry(state.selectedVoiceId, chunks[i], modelId, signal, 3);
+              chunkBlobs[i] = blob;
+              completedChunks += 1;
+              completedChars += chunks[i].length;
+              waveStartTs = Date.now();
 
-            // Recalibrate exact real-world speed from actual elapsed time
-            const totalElapsedNow = (Date.now() - startTs) / 1000;
-            if (completedChars > 0) {
-              secPerChar = Math.max(0.004, totalElapsedNow / completedChars);
+              const totalElapsedNow = (Date.now() - startTs) / 1000;
+              if (completedChars > 0) {
+                secPerChar = Math.max(0.003, totalElapsedNow / completedChars);
+              }
+              const pct = Math.min(98, Math.round((completedChars / Math.max(1, totalChars)) * 100));
+              $('ttsProgressBar').style.width = `${pct}%`;
+              $('ttsProgressPercent').textContent = `${pct}%`;
+              $('ttsProgressStatus').textContent = totalChunks > 1
+                ? `Completed ${completedChunks} of ${totalChunks} parts (${activeWorkers}x parallel)...`
+                : 'Synthesizing voice...';
+              $('ttsProgressDetail').textContent = `Done ${completedChunks} / ${totalChunks} parts • Est. ${formatDurationHuman(estAudioSec)}`;
             }
-            const pct = Math.min(98, Math.round((completedChars / Math.max(1, totalChars)) * 100));
-            $('ttsProgressBar').style.width = `${pct}%`;
-            $('ttsProgressPercent').textContent = `${pct}%`;
-          }
+          };
+
+          await Promise.all(Array.from({ length: activeWorkers }, () => runWorker()));
 
           let finalBlob;
           let finalExt = 'mp3';
@@ -2720,7 +2769,7 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <audio src="${item.url}" controls class="h-7 w-36"></audio>
-              <a href="${item.url}" download="speech_${item.id}.mp3" class="p-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-zinc-300" title="Download">
+              <a href="${item.url}" download="speech_${item.id}.${item.ext || 'mp3'}" class="p-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-zinc-300" title="Download">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
               </a>
             </div>
@@ -3315,6 +3364,9 @@
         });
         $('ttsCancelBtn').addEventListener('click', () => {
           state.ttsCancelRequested = true;
+          if (state.ttsAbortController) {
+            try { state.ttsAbortController.abort(); } catch (_) {}
+          }
         });
         $('ttsVoiceSearch').addEventListener('input', renderTtsVoiceList);
         $('ttsRefreshVoicesBtn').addEventListener('click', () => fetchVoices(false));
